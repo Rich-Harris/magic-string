@@ -4,7 +4,8 @@ export function getRelativePath(from: string, to: string): string {
 
   fromParts.pop() // get dirname
 
-  while (fromParts[0] === toParts[0]) {
+  // Keep the target filename, which also ends the loop once the directories are exhausted
+  while (toParts.length > 1 && fromParts[0] === toParts[0]) {
     fromParts.shift()
     toParts.shift()
   }
