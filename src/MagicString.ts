@@ -1261,7 +1261,7 @@ export class MagicString {
 
   /** @internal */
   trimEndAborted(charType?: string): boolean {
-    const rx = new RegExp(`${charType || '\\s'}+$`)
+    const rx = new RegExp(`(?:${charType || '\\s'})+$`)
 
     this.outro = this.outro.replace(rx, '')
     if (this.outro.length)
@@ -1306,7 +1306,7 @@ export class MagicString {
 
   /** @internal */
   trimStartAborted(charType?: string): boolean {
-    const rx = new RegExp(`^${charType || '\\s'}+`)
+    const rx = new RegExp(`^(?:${charType || '\\s'})+`)
 
     this.intro = this.intro.replace(rx, '')
     if (this.intro.length)
