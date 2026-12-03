@@ -480,7 +480,7 @@ export class Bundle {
    * Trims content matching `charType` (defaults to `\s`, i.e. whitespace) from the start.
    */
   trimStart(charType?: string): this {
-    const rx = new RegExp(`^${charType || '\\s'}+`)
+    const rx = new RegExp(`^(?:${charType || '\\s'})+`)
     this.intro = this.intro.replace(rx, '')
 
     if (!this.intro) {
@@ -509,7 +509,7 @@ export class Bundle {
    * Trims content matching `charType` (defaults to `\s`, i.e. whitespace) from the end.
    */
   trimEnd(charType?: string): this {
-    const rx = new RegExp(`${charType || '\\s'}+$`)
+    const rx = new RegExp(`(?:${charType || '\\s'})+$`)
 
     for (let i = this.sources.length - 1; i >= 0; i -= 1) {
       const source = this.sources[i]

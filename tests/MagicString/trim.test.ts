@@ -158,6 +158,11 @@ describe('magicString', () => {
       s.appendRight(4, 'test')
       assert.strictEqual(s.trim().toString(), 'test')
     })
+
+    it('should apply the quantifier to the whole charType', () => {
+      assert.equal(new MagicString('xyaxy').trimStart('x|y').toString(), 'axy')
+      assert.equal(new MagicString('axx').trimEnd('x|y').toString(), 'a')
+    })
   })
 
   describe('trimLines', () => {
