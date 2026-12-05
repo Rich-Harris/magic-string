@@ -330,7 +330,9 @@ export class Bundle {
         if (x_google_ignoreList === undefined) {
           x_google_ignoreList = []
         }
-        x_google_ignoreList.push(sourceIndex)
+        if (!x_google_ignoreList.includes(sourceIndex)) {
+          x_google_ignoreList.push(sourceIndex)
+        }
       }
     })
 
