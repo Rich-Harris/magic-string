@@ -201,5 +201,81 @@ describe('magicString', () => {
       assert.equal(s.slice(0, 3), 'abc')
       assert.equal(s.slice(3, 6), 'def')
     })
+
+    it('walks the output across content moved backward', () => {
+      const s = new MagicString('abcdefghij')
+      s.move(6, 8, 2)
+
+      assert.equal(s.toString(), 'abghcdefij')
+      assert.equal(s.slice(0, 4), 'abghcd')
+      assert.equal(s.slice(1, 3), 'bghc')
+      assert.equal(s.slice(4, 9), 'efi')
+      assert.equal(s.slice(3, 7), '')
+      assert.equal(s.slice(6, 4), 'ghcd')
+      assert.equal(s.slice(7, 10), 'hcdefij')
+    })
+
+    it('walks the output across content moved forward', () => {
+      const s = new MagicString('abcdefghij')
+      s.move(2, 4, 8)
+
+      assert.equal(s.toString(), 'abefghcdij')
+      assert.equal(s.slice(0, 6), 'abef')
+      assert.equal(s.slice(5, 9), 'fghcdi')
+      assert.equal(s.slice(3, 9), 'di')
+      assert.equal(s.slice(3, 5), '')
+      assert.equal(s.slice(6, 3), 'ghc')
+    })
+
+    it('slices from a move to the start and to the end', () => {
+      const toStart = new MagicString('abcdefghij')
+      toStart.move(7, 10, 0)
+      assert.equal(toStart.toString(), 'hijabcdefg')
+      assert.equal(toStart.slice(8, 3), 'ijabc')
+      assert.equal(toStart.slice(7, 2), 'hijab')
+      assert.equal(toStart.slice(0, 7), 'abcdefg')
+      assert.equal(toStart.slice(0, 10), '')
+
+      const toEnd = new MagicString('abcdefghij')
+      toEnd.move(0, 3, 10)
+      assert.equal(toEnd.toString(), 'defghijabc')
+      assert.equal(toEnd.slice(5, 2), 'fghijab')
+      assert.equal(toEnd.slice(3, 0), 'defghij')
+      assert.equal(toEnd.slice(0, 3), 'abc')
+      assert.equal(toEnd.slice(0, 5), '')
+    })
+
+    it('slices after several moves', () => {
+      const s = new MagicString('abcdefghij')
+      s.move(0, 2, 10).move(4, 6, 2).move(8, 10, 0)
+
+      assert.equal(s.toString(), 'efcdghijab')
+      assert.equal(s.slice(2, 8), 'cdgh')
+      assert.equal(s.slice(4, 2), 'efcdghijab')
+      assert.equal(s.slice(8, 10), 'ij')
+      assert.equal(s.slice(8, 4), '')
+      assert.equal(s.slice(9, 6), '')
+      assert.equal(s.slice(0, 10), '')
+    })
+
+    it('returns an empty string rather than throwing when a moved end precedes an edited start', () => {
+      const s = new MagicString('abcdefghij')
+      s.overwrite(2, 5, 'X').move(6, 8, 0)
+
+      assert.equal(s.toString(), 'ghabXfij')
+      assert.equal(s.slice(3, 1), '')
+      assert.throws(() => s.slice(3, 9), /slice start anchor/)
+      assert.throws(() => s.slice(6, 4), /slice end anchor/)
+    })
+
+    it('clamps an end past the original length after a move with an offset', () => {
+      const s = new MagicString('abcdef', { offset: 1 })
+      s.move(1, 3, 5)
+
+      assert.equal(s.toString(), 'abefcd')
+      assert.equal(s.slice(2, 10), 'd')
+      assert.equal(s.slice(0, 10), 'befcd')
+      assert.equal(s.slice(2, 4), '')
+    })
   })
 })
