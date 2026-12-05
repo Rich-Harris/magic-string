@@ -1037,16 +1037,9 @@ export class MagicString {
 
     let chunk: Chunk | null | undefined
     if (this.hasMovedChunks) {
-      // chunks are no longer in original order, so "the chunk holding `end`
-      // comes before the chunk holding `start`" has to be discovered by walking
-      // the output: that case yields an empty slice
-      chunk = this.firstChunk
-      while (chunk && (chunk.start > start || chunk.end <= start)) {
-        if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0)) {
-          return result
-        }
-        chunk = chunk.next
-      }
+      // chunks are no longer in original order: walking the output from the
+      // chunk holding `start` without reaching `end` means `end` comes first
+      chunk = this._chunkAt(start)
     }
     else {
       // in original order the end chunk precedes the start chunk exactly when
@@ -1057,6 +1050,9 @@ export class MagicString {
     }
 
     if (chunk && chunk.edited && chunk.start !== start) {
+      // after `move()`, an end that comes first still yields `''` rather than throwing
+      if (this.hasMovedChunks && this._endPrecedes(chunk, end))
+        return result
       throw new MagicStringError(`cannot use edited character ${start} as slice start anchor`)
     }
 
@@ -1093,6 +1089,10 @@ export class MagicString {
       chunk = chunk.next
     }
 
+    // running off the output without reaching an `end` that some chunk holds means it came first
+    if (!chunk && this.hasMovedChunks && end <= this.original.length)
+      return ''
+
     return result
   }
 
@@ -1124,6 +1124,23 @@ export class MagicString {
       return Math.max(0, resolved + this.original.length)
     }
     return resolved
+  }
+
+  /**
+   * Whether the chunk holding `end` comes before `chunk` in the output, which
+   * after `move()` makes the slice from `chunk` to `end` empty.
+   *
+   * @internal
+   */
+  _endPrecedes(chunk: Chunk | null, end: number): boolean {
+    if (end > this.original.length)
+      return false
+    while (chunk) {
+      if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0))
+        return false
+      chunk = chunk.next
+    }
+    return true
   }
 
   /**
