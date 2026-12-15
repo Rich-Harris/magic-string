@@ -202,7 +202,6 @@ export class MappingsEncoder {
   private drain(trailing: FullSegment[] | null): void {
     const lines = this.lines
     const lineCount = lines.length
-    const buf = this.buf
 
     for (let l = 0; l <= lineCount; l++) {
       const line = l < lineCount ? lines[l] : trailing
@@ -220,13 +219,8 @@ export class MappingsEncoder {
         )
       }
 
-      if (l < lineCount) {
-        if (this.pos > FLUSH_THRESHOLD)
-          this.flush()
-        buf[this.pos++] = SEMICOLON
-        this.needsComma = false
-        this.prevGenColumn = 0
-      }
+      if (l < lineCount)
+        this.writeEndLine()
     }
     lines.length = 0
     this.buffered = 0

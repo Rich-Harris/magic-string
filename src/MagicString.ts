@@ -224,13 +224,9 @@ export class MagicString {
   /** @internal */
   declare storedNames: Set<string>
   /** @internal */
-  declare indentStr: string | null | undefined
-  /** @internal */
   declare hasMovedChunks: boolean
   /** @internal */
   declare indentExclusionRanges: MagicStringOptions['indentExclusionRanges']
-  /** @internal */
-  declare _lineOffsets: number[] | null
   /** @internal */
   declare _hasRemoved: boolean
 
@@ -267,17 +263,9 @@ export class MagicString {
         get(this: MagicString) { return this[STATE]?.indentExclusionRanges },
         set(this: MagicString, v: MagicStringOptions['indentExclusionRanges']) { this[STATE].indentExclusionRanges = v },
       },
-      indentStr: {
-        get(this: MagicString) { return this[STATE]?.indentStr },
-        set(this: MagicString, v: string | null | undefined) { this[STATE].indentStr = v },
-      },
       hasMovedChunks: {
         get(this: MagicString) { return this[STATE]?.hasMovedChunks },
         set(this: MagicString, v: boolean) { this[STATE].hasMovedChunks = v },
-      },
-      _lineOffsets: {
-        get(this: MagicString) { return this[STATE]?.lineOffsets },
-        set(this: MagicString, v: number[] | null) { this[STATE].lineOffsets = v },
       },
       _hasRemoved: {
         get(this: MagicString) { return this[STATE]?.hasRemoved },
@@ -540,15 +528,16 @@ export class MagicString {
 
   /** @internal */
   _ensureindentStr(): void {
-    if (this.indentStr === undefined) {
-      this.indentStr = guessIndent(this.original)
+    const state = this[STATE]
+    if (state.indentStr === undefined) {
+      state.indentStr = guessIndent(state.original)
     }
   }
 
   /** @internal */
   _getRawIndentString(): string | null | undefined {
     this._ensureindentStr()
-    return this.indentStr
+    return this[STATE].indentStr
   }
 
   /**
@@ -557,7 +546,7 @@ export class MagicString {
    */
   getIndentString(): string {
     this._ensureindentStr()
-    return this.indentStr ?? '\t'
+    return this[STATE].indentStr ?? '\t'
   }
 
   /**
@@ -581,7 +570,7 @@ export class MagicString {
 
     if (indentStr === undefined) {
       this._ensureindentStr()
-      indentStr = this.indentStr || '\t'
+      indentStr = this[STATE].indentStr || '\t'
     }
 
     if (indentStr === '')

@@ -52,11 +52,6 @@ export class Chunk {
     return this._source !== null ? this._source.slice(this.start, this.end) : this._original
   }
 
-  set original(value: string) {
-    this._source = null
-    this._original = value
-  }
-
   get content(): string {
     return this.edited || this._source === null
       ? this._content

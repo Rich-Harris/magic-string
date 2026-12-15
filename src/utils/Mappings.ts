@@ -37,6 +37,12 @@ function locateInto(lineOffsets: number[], index: number, out: SourceLocation): 
   return out
 }
 
+function lineContentEnd(original: string, nextLineStart: number, end: number): number {
+  const terminatorWidth = original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1
+  const lineEnd = nextLineStart - terminatorWidth
+  return lineEnd < end ? lineEnd : end
+}
+
 export class Mappings {
   declare hires: SourceMapOptions['hires']
   declare generatedCodeLine: number
@@ -194,20 +200,9 @@ export class Mappings {
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
         const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine
-          ? Math.min(
-              nextLineStart - (original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1),
-              end,
-            )
-          : end
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
         if (newline > i) {
-          if (encoder !== null) {
-            encoder.writeSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1)
-          }
-          else {
-            this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
-          }
-          this.lineSegmentCount += 1
+          this.emitSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1)
           if (bits !== null && bitsLength > 0) {
             const last = Math.min((newline - 1) >> 5, bitsLength - 1)
             for (let w = (i + 1) >> 5; w <= last; w++) {
@@ -220,13 +215,7 @@ export class Mappings {
                 const index = base + 31 - Math.clz32(lowest)
                 if (index > i && index < newline) {
                   const offset = index - i
-                  if (encoder !== null) {
-                    encoder.writeSegment(this.generatedCodeColumn + offset, sourceIndex, loc.line, loc.column + offset, -1)
-                  }
-                  else {
-                    this.rawSegments.push([this.generatedCodeColumn + offset, sourceIndex, loc.line, loc.column + offset])
-                  }
-                  this.lineSegmentCount += 1
+                  this.emitSegment(this.generatedCodeColumn + offset, sourceIndex, loc.line, loc.column + offset, -1)
                 }
                 word ^= lowest
               }
@@ -248,12 +237,7 @@ export class Mappings {
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
         const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine
-          ? Math.min(
-              nextLineStart - (original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1),
-              end,
-            )
-          : end
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
         if (newline > i) {
           const len = newline - i
           if (encoder !== null) {
@@ -286,12 +270,7 @@ export class Mappings {
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
         const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine
-          ? Math.min(
-              nextLineStart - (original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1),
-              end,
-            )
-          : end
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
         let charInHiresBoundary = false
         let genCol = this.generatedCodeColumn
         let srcCol = loc.column
@@ -353,12 +332,7 @@ export class Mappings {
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
         const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine
-          ? Math.min(
-              nextLineStart - (original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1),
-              end,
-            )
-          : end
+        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
         if (newline > i) {
           if (!rangeStarted && i + 1 < end) {
             this.rawRangeMappingsIndices.push(this.lineSegmentCount)
