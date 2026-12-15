@@ -16,5 +16,7 @@ describe('getRelativePath', () => {
 
   it('walks up to a target named like the directory of the source', () => {
     assert.equal(getRelativePath('dist/out.js', 'dist'), '../dist')
+    assert.equal(getRelativePath('src/nested/out.js', 'src/nested'), '../nested')
+    assert.equal(getRelativePath('src/nested/deep/out.js', 'src/nested'), '../../nested')
   })
 })
