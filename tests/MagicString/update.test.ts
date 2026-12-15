@@ -240,5 +240,16 @@ describe('magicString', () => {
       s.appendLeft(7, 'h')
       assert.equal(s.toString(), 'abh')
     })
+
+    it('does not store the name when it throws across a split point', () => {
+      const s = new MagicString('abcdefghijkl')
+
+      s.move(6, 9, 3)
+      assert.throws(
+        () => s.update(4, 11, 'XX', { storeName: true }),
+        /cannot overwrite across a split point/,
+      )
+      assert.deepEqual(s.generateMap().names, [])
+    })
   })
 })

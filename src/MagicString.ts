@@ -791,9 +791,6 @@ export class MagicString {
     const storeName = optionObject.storeName || false
     const overwrite = optionObject.overwrite || false
 
-    if (storeName)
-      this.storedNames.add(this.original.slice(start, end))
-
     const first = this.byStart.get(start)! // start < end <= original.length, so _split(start) left a chunk here
 
     // check the whole range before editing it, so a call that throws
@@ -815,6 +812,9 @@ export class MagicString {
       chunk.replacesUntil = -1
       chunk.replacedFrom = start
     }
+
+    if (storeName)
+      this.storedNames.add(this.original.slice(start, end))
 
     first.edit(content, storeName, !overwrite)
     first.replacesUntil = end
