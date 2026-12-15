@@ -307,7 +307,7 @@ export class Bundle {
 
   /** @internal */
   _generateMappings(mappings: Mappings): { names: string[], x_google_ignoreList: number[] | undefined } {
-    let x_google_ignoreList: number[] | undefined
+    let ignoreList: Set<number> | undefined
     const storedNames = new Set<string>()
     this.sources.forEach(source => source.content.storedNames.forEach(name => storedNames.add(name)))
     const names = [...storedNames]
@@ -327,16 +327,15 @@ export class Bundle {
       mappings.addMagicString(source.content, sourceIndex, nameIndex)
 
       if (source.ignoreList && sourceIndex !== -1) {
-        if (x_google_ignoreList === undefined) {
-          x_google_ignoreList = []
-        }
-        if (!x_google_ignoreList.includes(sourceIndex)) {
-          x_google_ignoreList.push(sourceIndex)
-        }
+        ignoreList ??= new Set()
+        ignoreList.add(sourceIndex)
       }
     })
 
-    return { names, x_google_ignoreList }
+    return {
+      names,
+      x_google_ignoreList: ignoreList ? [...ignoreList] : undefined,
+    }
   }
 
   /** @internal */
