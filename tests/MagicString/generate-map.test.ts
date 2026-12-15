@@ -202,11 +202,7 @@ describe('magicString', () => {
 
       const decoded = s.generateDecodedMap()
       assert.deepEqual(decoded.names, ['foo.bar'])
-      assert.deepEqual(decoded.mappings, [
-        [
-          [0, 0, 0, 0, 0],
-        ],
-      ])
+      assert.deepEqual(decoded.mappings, [[[0, 0, 0, 0, 0]]])
     })
 
     it('should generate one segment per replacement', () => {
@@ -314,6 +310,23 @@ describe('magicString', () => {
       assert.equal(map.mappings, 'IAAA')
     })
 
+    it('uses the constructor filename as the default source', () => {
+      const s = new MagicString('x', { filename: 'src/input.js' })
+
+      assert.deepEqual(s.generateMap({ file: 'dist/output.js' }).sources, [
+        '../src/input.js',
+      ])
+      assert.deepEqual(s.generateMap().sources, ['src/input.js'])
+      assert.deepEqual(s.generateDecodedMap({ file: 'dist/output.js' }).sources, [
+        '../src/input.js',
+      ])
+      // an explicit source still wins
+      assert.deepEqual(
+        s.generateMap({ file: 'dist/output.js', source: 'other.js' }).sources,
+        ['../other.js'],
+      )
+    })
+
     it('generates x_google_ignoreList', () => {
       const s = new MagicString('function foo(){}', {
         ignoreList: true,
@@ -413,9 +426,7 @@ describe('magicString', () => {
           [37, 0, 0, 35],
         ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [0, 3],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[0, 3]])
 
       const map = s.generateMap(options)
 
@@ -482,9 +493,7 @@ describe('magicString', () => {
           [37, 0, 0, 35],
         ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [0, 3, 6],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[0, 3, 6]])
 
       const map = s.generateMap(options)
 
@@ -549,10 +558,7 @@ describe('magicString', () => {
           [19, 0, 1, 17],
         ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [0],
-        [2],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[0], [2]])
 
       const map = s.generateMap(options)
 
@@ -593,18 +599,10 @@ describe('magicString', () => {
       const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
 
       assert.deepEqual(decoded.mappings, [
-        [
-          [0, 0, 0, 0],
-        ],
-        [
-          [0, 0, 1, 0],
-          [1, 0, 1, 1],
-        ],
+        [[0, 0, 0, 0]],
+        [[0, 0, 1, 0], [1, 0, 1, 1]],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [],
-        [0],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[], [0]])
 
       const map = s.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'AAAA;AACA,CAAC')
@@ -620,12 +618,8 @@ describe('magicString', () => {
       const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
 
       assert.deepEqual(decoded.mappings, [
-        [
-          [0, 0, 0, 0],
-        ],
-        [
-          [0, 0, 1, 0],
-        ],
+        [[0, 0, 0, 0]],
+        [[0, 0, 1, 0]],
       ])
       assert.deepEqual(decoded.rangeMappings, [[], []])
 
@@ -641,18 +635,10 @@ describe('magicString', () => {
 
         const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
         assert.deepEqual(decoded.mappings, [
-          [
-            [0, 0, 0, 0],
-          ],
-          [
-            [0, 0, 1, 0],
-            [1, 0, 1, 1],
-          ],
+          [[0, 0, 0, 0]],
+          [[0, 0, 1, 0], [1, 0, 1, 1]],
         ], `terminator: ${JSON.stringify(terminator)}`)
-        assert.deepEqual(decoded.rangeMappings, [
-          [],
-          [0],
-        ], `terminator: ${JSON.stringify(terminator)}`)
+        assert.deepEqual(decoded.rangeMappings, [[], [0]], `terminator: ${JSON.stringify(terminator)}`)
 
         const map = s.generateMap({ hires: 'experimental-range' })
         assert.equal(map.mappings, 'AAAA;AACA,CAAC', `terminator: ${JSON.stringify(terminator)}`)
@@ -663,12 +649,8 @@ describe('magicString', () => {
 
         const singleDecoded = single.generateDecodedMap({ hires: 'experimental-range' })
         assert.deepEqual(singleDecoded.mappings, [
-          [
-            [0, 0, 0, 0],
-          ],
-          [
-            [0, 0, 1, 0],
-          ],
+          [[0, 0, 0, 0]],
+          [[0, 0, 1, 0]],
         ], `single terminator: ${JSON.stringify(terminator)}`)
         assert.deepEqual(singleDecoded.rangeMappings, [[], []], `single terminator: ${JSON.stringify(terminator)}`)
       }
@@ -685,17 +667,9 @@ describe('magicString', () => {
         [],
         [],
         [],
-        [
-          [0, 0, 2, 0],
-          [2, 0, 2, 2],
-        ],
+        [[0, 0, 2, 0], [2, 0, 2, 2]],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [],
-        [],
-        [],
-        [0],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[], [], [], [0]])
 
       const map = s.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, ';;;AAEA,EAAE')
@@ -720,10 +694,7 @@ describe('magicString', () => {
           [4, 0, 0, 5],
         ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [],
-        [1],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[], [1]])
 
       const map = s.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'AAAA;AAAA,CAAE,GAAG')
@@ -751,10 +722,7 @@ describe('magicString', () => {
           [2, 0, 0, 5],
         ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [
-        [0],
-        [1],
-      ])
+      assert.deepEqual(decoded.rangeMappings, [[0], [1]])
 
       const map = s.generateMap({ hires: 'experimental-range' })
 
@@ -767,10 +735,7 @@ describe('magicString', () => {
 
       assert.equal(s.generateDecodedMap().rangeMappings, undefined)
       assert.equal(s.generateDecodedMap({ hires: true }).rangeMappings, undefined)
-      assert.deepEqual(s.generateDecodedMap({ hires: 'experimental-range' }).rangeMappings, [
-        [0],
-        [],
-      ])
+      assert.deepEqual(s.generateDecodedMap({ hires: 'experimental-range' }).rangeMappings, [[0], []])
       assert.equal(s.generateMap({ hires: true }).rangeMappings, undefined)
     })
 
@@ -850,12 +815,7 @@ describe('magicString', () => {
     })
 
     it('treats every ECMAScript line terminator as a line break (#368)', () => {
-      const hiresModes = [
-        false,
-        true,
-        'boundary',
-        'experimental-range',
-      ] as const
+      const hiresModes = [false, true, 'boundary', 'experimental-range'] as const
 
       for (const hires of hiresModes) {
         for (const template of ['a\nb', 'a\n']) {
@@ -881,12 +841,7 @@ describe('magicString', () => {
     })
 
     it('counts a CRLF split across chunks as one line break', () => {
-      for (const hires of [
-        false,
-        true,
-        'boundary',
-        'experimental-range',
-      ] as const) {
+      for (const hires of [false, true, 'boundary', 'experimental-range'] as const) {
         const s = new MagicString('ab\r\ncd')
         s.overwrite(0, 3, 'AB\r')
 
@@ -901,12 +856,7 @@ describe('magicString', () => {
     })
 
     it('generates the same mappings as encoding the decoded map, for every hires mode', () => {
-      const hiresModes = [
-        false,
-        true,
-        'boundary',
-        'experimental-range',
-      ] as const
+      const hiresModes = [false, true, 'boundary', 'experimental-range'] as const
 
       for (const hires of hiresModes) {
         const s = new MagicString('function foo(a, b) {\n  return a + b\n}\nfoo(1, 2)\n')
