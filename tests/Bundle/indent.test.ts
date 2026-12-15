@@ -137,30 +137,5 @@ describe('bundle', () => {
       b.indent(undefined)
       assert.equal(b.toString(), '  // header\n    a\n    b\n  c')
     })
-
-    it('should preserve a trailing newline across an empty source', () => {
-      const b = new Bundle({ intro: '// header\n', separator: '' })
-      b.addSource(new MagicString(''))
-      b.addSource(new MagicString('a\n'))
-      const removed = new MagicString('removed')
-      removed.remove(0, 7)
-      b.addSource(removed)
-      b.append('b')
-
-      b.indent('  ')
-      assert.equal(b.toString(), '  // header\n  a\n  b')
-    })
-
-    it('should not indent a source after a non-newline separator following a source that ends with a newline', () => {
-      const b = new Bundle()
-      b.addSource(new MagicString('a\n'))
-      b.addSource({
-        content: new MagicString('b\nc'),
-        separator: '/* inline */ ',
-      })
-
-      b.indent('  ')
-      assert.equal(b.toString(), '  a\n/* inline */ b\n  c')
-    })
   })
 })

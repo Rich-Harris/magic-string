@@ -393,19 +393,14 @@ export class Bundle {
     let trailingNewline = !this.intro || this.intro.slice(-1) === '\n'
 
     this.sources.forEach((source, i) => {
-      if (i > 0 && source.separator) {
-        trailingNewline = source.separator.slice(-1) === '\n'
-      }
+      const indentStart = trailingNewline || (i > 0 && /\r?\n$/.test(source.separator))
 
       source.content.indent(indentStr, {
         exclude: source.indentExclusionRanges,
-        indentStart: trailingNewline,
+        indentStart, // : trailingNewline || /\r?\n$/.test( separator )  //true///\r?\n/.test( separator )
       })
 
-      const lastChar = source.content.lastChar()
-      if (lastChar) {
-        trailingNewline = lastChar === '\n'
-      }
+      trailingNewline = source.content.lastChar() === '\n'
     })
 
     if (this.intro) {
