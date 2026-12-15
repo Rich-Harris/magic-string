@@ -573,6 +573,92 @@ describe('magicString', () => {
       assert.equal(loc.column, 17)
     })
 
+    it('starts a range after leading newlines in an unedited chunk', () => {
+      const s = new MagicString('aa\nbb')
+
+      s.update(0, 2, 'x')
+      assert.equal(s.toString(), 'x\nbb')
+
+      const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
+
+      assert.deepEqual(decoded.mappings, [
+        [[0, 0, 0, 0]],
+        [[0, 0, 1, 0], [1, 0, 1, 1]],
+      ])
+      assert.deepEqual(decoded.rangeMappings, [[], [0]])
+
+      const map = s.generateMap({ hires: 'experimental-range' })
+      assert.equal(map.mappings, 'AAAA;AACA,CAAC')
+      assert.equal(map.rangeMappings, ';A')
+    })
+
+    it('does not emit a duplicate segment or unterminated range for a single char after leading newlines', () => {
+      const s = new MagicString('aa\nb')
+
+      s.update(0, 2, 'x')
+      assert.equal(s.toString(), 'x\nb')
+
+      const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
+
+      assert.deepEqual(decoded.mappings, [
+        [[0, 0, 0, 0]],
+        [[0, 0, 1, 0]],
+      ])
+      assert.deepEqual(decoded.rangeMappings, [[], []])
+
+      const map = s.generateMap({ hires: 'experimental-range' })
+      assert.equal(map.mappings, 'AAAA;AACA')
+      assert.equal(map.rangeMappings, undefined)
+    })
+
+    it('starts a range after leading CRLF and other ECMAScript line terminators', () => {
+      for (const terminator of ['\r', '\r\n', '\u2028', '\u2029']) {
+        const s = new MagicString(`aa${terminator}bb`)
+        s.update(0, 2, 'x')
+
+        const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
+        assert.deepEqual(decoded.mappings, [
+          [[0, 0, 0, 0]],
+          [[0, 0, 1, 0], [1, 0, 1, 1]],
+        ], `terminator: ${JSON.stringify(terminator)}`)
+        assert.deepEqual(decoded.rangeMappings, [[], [0]], `terminator: ${JSON.stringify(terminator)}`)
+
+        const map = s.generateMap({ hires: 'experimental-range' })
+        assert.equal(map.mappings, 'AAAA;AACA,CAAC', `terminator: ${JSON.stringify(terminator)}`)
+        assert.equal(map.rangeMappings, ';A', `terminator: ${JSON.stringify(terminator)}`)
+
+        const single = new MagicString(`aa${terminator}b`)
+        single.update(0, 2, 'x')
+
+        const singleDecoded = single.generateDecodedMap({ hires: 'experimental-range' })
+        assert.deepEqual(singleDecoded.mappings, [
+          [[0, 0, 0, 0]],
+          [[0, 0, 1, 0]],
+        ], `single terminator: ${JSON.stringify(terminator)}`)
+        assert.deepEqual(singleDecoded.rangeMappings, [[], []], `single terminator: ${JSON.stringify(terminator)}`)
+      }
+    })
+
+    it('starts a range after newlines at the beginning of the original', () => {
+      const s = new MagicString('\n\nabc')
+
+      s.prepend('/* intro */\n')
+
+      const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
+
+      assert.deepEqual(decoded.mappings, [
+        [],
+        [],
+        [],
+        [[0, 0, 2, 0], [2, 0, 2, 2]],
+      ])
+      assert.deepEqual(decoded.rangeMappings, [[], [], [], [0]])
+
+      const map = s.generateMap({ hires: 'experimental-range' })
+      assert.equal(map.mappings, ';;;AAEA,EAAE')
+      assert.equal(map.rangeMappings, ';;;A')
+    })
+
     it('records hires "experimental-range" mappings on the line the range actually starts on', () => {
       const s = new MagicString('abcdef')
 

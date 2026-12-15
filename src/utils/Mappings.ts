@@ -149,9 +149,9 @@ export class Mappings {
       const boundary = this.hires === 'boundary'
       const experimentalRange = this.hires === 'experimental-range'
       const encoder = experimentalRange ? null : this.encoder
-      const start = i
       // when iterating each char, check if it's in a word boundary
       let charInHiresBoundary = false
+      let rangeStarted = false
       while (i < end) {
         if (encoder !== null && this.rawSegments.length >= SEGMENTS_PER_FLUSH) {
           // cap how many decoded segments a single (possibly very long) line buffers
@@ -188,9 +188,10 @@ export class Mappings {
             }
           }
           else if (experimentalRange) {
-            if (i === start) {
+            if (!rangeStarted && i + 1 < end) {
               this.rawRangeMappingsIndices.push(this.rawSegments.length)
               this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
+              rangeStarted = true
             }
           }
           else {
