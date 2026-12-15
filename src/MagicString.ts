@@ -1564,13 +1564,14 @@ export class MagicString {
         // Clone so mutating `searchValue.lastIndex` inside a replacer cannot
         // interfere with iteration, matching `String.prototype.matchAll`.
         const regex = new RegExp(searchValue.source, searchValue.flags)
-        const unicode = regex.unicode || regex.unicodeSets
-        let match: RegExpExecArray | null
-        while ((match = regex.exec(original)) !== null) {
+        const unicode = regex.unicode || regex.flags.includes('v')
+        let match = regex.exec(original)
+        while (match !== null) {
           replaceMatch(match)
           if (match[0].length === 0) {
             regex.lastIndex = advanceRegexIndex(original, regex.lastIndex, unicode)
           }
+          match = regex.exec(original)
         }
       }
       else {
