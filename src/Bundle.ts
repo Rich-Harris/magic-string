@@ -384,7 +384,7 @@ export class Bundle {
    * when not supplied. Each source's `indentExclusionRanges` are left unindented.
    */
   indent(indentStr?: string): this {
-    if (!arguments.length) {
+    if (indentStr === undefined) {
       indentStr = this.getIndentString()
     }
 
@@ -416,11 +416,7 @@ export class Bundle {
     })
 
     if (this.intro) {
-      this.intro
-        = indentStr
-          + this.intro.replace(/^[^\r\n]/gm, (match, index) => {
-            return index > 0 ? indentStr + match : match
-          })
+      this.intro = this.intro.replace(/^[^\r\n]/gm, match => indentStr + match)
     }
 
     return this

@@ -172,5 +172,27 @@ describe('bundle', () => {
       c.addSource({ separator: ';', content: new MagicString('a') })
       assert.equal(c.indent('>').toString(), ';a')
     })
+
+    it('should not indent leading blank lines in the intro', () => {
+      const lf = new Bundle({ intro: '\n\na\nb\n' })
+      lf.addSource(new MagicString('x'))
+      lf.indent('  ')
+      assert.equal(lf.toString(), '\n\n  a\n  b\n  x')
+
+      const crlf = new Bundle({ intro: '\r\n\r\na\r\nb\r\n' })
+      crlf.addSource(new MagicString('x'))
+      crlf.indent('  ')
+      assert.equal(crlf.toString(), '\r\n\r\n  a\r\n  b\r\n  x')
+    })
+
+    it('should treat an explicit undefined argument the same as no argument', () => {
+      const b = new Bundle({ intro: '// header\n' })
+      b.addSource(new MagicString('  a'))
+      b.addSource(new MagicString('  b'))
+      b.addSource(new MagicString('c'))
+
+      b.indent(undefined)
+      assert.equal(b.toString(), '  // header\n    a\n    b\n  c')
+    })
   })
 })
