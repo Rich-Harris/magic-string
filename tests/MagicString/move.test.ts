@@ -100,6 +100,13 @@ describe('magicString', () => {
       assert.equal(s.toString(), 'abcdef')
     })
 
+    it('should throw when end is less than start', () => {
+      const s = new MagicString('abcdef')
+      assert.throws(() => s.move(4, 2, 0), MagicStringError)
+      assert.throws(() => s.move(4, 2, 0), /end must be greater than start/)
+      assert.equal(s.toString(), 'abcdef')
+    })
+
     it('should resolve negative indices from the end', () => {
       assert.equal(new MagicString('abcdef').move(-2, -1, 0).toString(), 'eabcdf')
     })
@@ -288,6 +295,16 @@ describe('magicString', () => {
         s.move(0, 1, 2, 'left')
         s.checkIntegrity()
         assert.equal(s.toString(), 'bacd')
+      })
+
+      it('does nothing when moving a range already at the start to index 0 with left affinity', () => {
+        const s = new MagicString('abcd')
+        s.move(2, 4, 0, 'left')
+        assert.equal(s.toString(), 'cdab')
+
+        s.move(2, 4, 0, 'left')
+        s.checkIntegrity()
+        assert.equal(s.toString(), 'cdab')
       })
     })
   })
