@@ -179,7 +179,7 @@ export class Mappings {
             }
           }
           else if (experimentalRange) {
-            if (!rangeStarted) {
+            if (!rangeStarted && i + 1 < end) {
               this.rawRangeMappingsIndices.push(this.rawSegments.length)
               this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
               rangeStarted = true

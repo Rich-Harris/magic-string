@@ -592,6 +592,25 @@ describe('magicString', () => {
       assert.equal(map.rangeMappings, ';A')
     })
 
+    it('does not emit a duplicate segment or unterminated range for a single char after leading newlines', () => {
+      const s = new MagicString('aa\nb')
+
+      s.update(0, 2, 'x')
+      assert.equal(s.toString(), 'x\nb')
+
+      const decoded = s.generateDecodedMap({ hires: 'experimental-range' })
+
+      assert.deepEqual(decoded.mappings, [
+        [[0, 0, 0, 0]],
+        [[0, 0, 1, 0]],
+      ])
+      assert.deepEqual(decoded.rangeMappings, [[], []])
+
+      const map = s.generateMap({ hires: 'experimental-range' })
+      assert.equal(map.mappings, 'AAAA;AACA')
+      assert.equal(map.rangeMappings, undefined)
+    })
+
     it('starts a range after newlines at the beginning of the original', () => {
       const s = new MagicString('\n\nabc')
 
