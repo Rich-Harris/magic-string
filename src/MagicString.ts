@@ -138,6 +138,17 @@ function expandReplacement(
 const INDENT_PATTERN = /^[^\r\n]/gm
 const LINE_BREAK = /[\n\r\u2028\u2029]/
 
+// ES spec AdvanceStringIndex: steps over a surrogate pair for unicode-aware regexps
+function advanceRegexIndex(str: string, index: number, unicode: boolean): number {
+  if (!unicode || index + 1 >= str.length)
+    return index + 1
+  const first = str.charCodeAt(index)
+  if (first < 0xD800 || first > 0xDBFF)
+    return index + 1
+  const second = str.charCodeAt(index + 1)
+  return second >= 0xDC00 && second <= 0xDFFF ? index + 2 : index + 1
+}
+
 export class MagicString {
   declare public readonly original: string
   declare public offset: number
@@ -172,6 +183,8 @@ export class MagicString {
   declare indentExclusionRanges: MagicStringOptions['indentExclusionRanges']
   /** @internal */
   declare _lineOffsets: number[] | null
+  /** @internal */
+  declare _hasRemoved: boolean
 
   /**
    * Wraps `string` for editing; every index passed to the editing methods refers to this original string.
@@ -197,6 +210,7 @@ export class MagicString {
       offset: { writable: true, value: options.offset || 0 },
       hasMovedChunks: { writable: true, value: false },
       _lineOffsets: { writable: true, value: null },
+      _hasRemoved: { writable: true, value: false },
     })
   }
 
@@ -325,6 +339,7 @@ export class MagicString {
     cloned.outro = this.outro
     cloned.hasMovedChunks = this.hasMovedChunks
     cloned._lineOffsets = this._lineOffsets
+    cloned._hasRemoved = this._hasRemoved
 
     return cloned as this
   }
@@ -440,17 +455,18 @@ export class MagicString {
 
     options = options || {}
 
-    // Process exclusion ranges
-    const isExcluded = new BitSet()
+    // Process exclusion ranges lazily: avoid allocating a BitSet in the common case
+    let isExcluded: BitSet | null = null
 
     if (options.exclude) {
+      isExcluded = new BitSet()
       const exclusions
         = typeof options.exclude[0] === 'number'
           ? [options.exclude as ExclusionRange]
           : (options.exclude as ExclusionRange[])
       exclusions.forEach((exclusion) => {
         for (let i = exclusion[0]; i < exclusion[1]; i += 1)
-          isExcluded.add(i)
+          isExcluded!.add(i)
       })
     }
 
@@ -506,11 +522,11 @@ export class MagicString {
 
       // content added with `appendRight`/`prependRight` is emitted before the
       // chunk itself, so it has to be indented before the chunk is walked
-      if (!isExcluded.has(chunk.start))
+      if (!isExcluded || !isExcluded.has(chunk.start))
         chunk.intro = indentPiece(chunk.intro)
 
       if (chunk.edited) {
-        if (!isExcluded.has(chunk.start)) {
+        if (!isExcluded || !isExcluded.has(chunk.start)) {
           chunk.content = indentPiece(chunk.content)
         }
         else if (chunk.content) {
@@ -518,7 +534,7 @@ export class MagicString {
           shouldIndentNextCharacter = chunk.content[chunk.content.length - 1] === '\n'
         }
       }
-      else if (options.exclude) {
+      else if (isExcluded) {
         charIndex = chunk.start
 
         while (charIndex < end) {
@@ -563,7 +579,7 @@ export class MagicString {
       }
 
       // ...and content added with `appendLeft`/`prependLeft` is emitted after it
-      if (!isExcluded.has(chunk.end - 1))
+      if (!isExcluded || !isExcluded.has(chunk.end - 1))
         chunk.outro = indentPiece(chunk.outro)
 
       charIndex = chunk.end
@@ -754,13 +770,11 @@ export class MagicString {
         )
         warned.storeName = true
       }
-      return this.update(start, end, content, { storeName: true, overwrite: true })
+      return this._update(start, end, content, true, true)
     }
-    const optionObject = typeof options === 'object' && options ? options : {}
-    return this.update(start, end, content, {
-      ...optionObject,
-      overwrite: !optionObject.contentOnly,
-    })
+    const storeName = typeof options === 'object' && options ? Boolean(options.storeName) : false
+    const overwrite = typeof options === 'object' && options ? !options.contentOnly : true
+    return this._update(start, end, content, storeName, overwrite)
   }
 
   /**
@@ -771,6 +785,26 @@ export class MagicString {
    * the content is overwritten, or anything that was appended/prepended to the range as well.
    */
   update(start: number, end: number, content: string, options?: boolean | UpdateOptions): this {
+    let storeName = false
+    let overwrite = false
+    if (options === true) {
+      if (!warned.storeName) {
+        console.warn(
+          'The final argument to magicString.overwrite(...) should be an options object. See https://github.com/rich-harris/magic-string',
+        )
+        warned.storeName = true
+      }
+      storeName = true
+    }
+    else if (typeof options === 'object' && options) {
+      storeName = Boolean(options.storeName)
+      overwrite = Boolean(options.overwrite)
+    }
+    return this._update(start, end, content, storeName, overwrite)
+  }
+
+  /** @internal */
+  _update(start: number, end: number, content: string, storeName: boolean, overwrite: boolean): this {
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
@@ -796,20 +830,6 @@ export class MagicString {
     this._split(start)
     this._split(end)
 
-    if (options === true) {
-      if (!warned.storeName) {
-        console.warn(
-          'The final argument to magicString.overwrite(...) should be an options object. See https://github.com/rich-harris/magic-string',
-        )
-        warned.storeName = true
-      }
-
-      options = { storeName: true }
-    }
-    const optionObject = typeof options === 'object' && options ? options : {}
-    const storeName = optionObject.storeName || false
-    const overwrite = optionObject.overwrite || false
-
     const first = this.byStart.get(start)! // start < end <= original.length, so _split(start) left a chunk here
 
     // check the whole range before editing it, so a call that throws
@@ -833,10 +853,14 @@ export class MagicString {
       // emptied, not removed: `first` holds the replacement for this chunk too
       chunk.replacesUntil = -1
       chunk.replacedFrom = start
+      this._hasRemoved = true
     }
 
     if (storeName)
       this.storedNames.add(this.original.slice(start, end))
+
+    if (content === '')
+      this._hasRemoved = true
 
     first.edit(content, storeName, !overwrite)
     first.replacesUntil = end
@@ -947,6 +971,7 @@ export class MagicString {
       chunk.edit('', false, true)
       chunk.replacesUntil = -1
       chunk.replacedFrom = -1
+      this._hasRemoved = true
 
       chunk = end > chunk.end ? this.byStart.get(chunk.end) : undefined
     }
@@ -1305,6 +1330,10 @@ export class MagicString {
         this.byEnd.set(chunk.end, chunk)
         this.byStart.set(next.start, next)
         this.byEnd.set(next.end, next)
+        this._hasRemoved = true
+      }
+      else if (chunk.content === '') {
+        this._hasRemoved = true
       }
 
       if (aborted)
@@ -1349,6 +1378,10 @@ export class MagicString {
         this.byEnd.set(chunk.end, chunk)
         this.byStart.set(next.start, next)
         this.byEnd.set(next.end, next)
+        this._hasRemoved = true
+      }
+      else if (chunk.content === '') {
+        this._hasRemoved = true
       }
 
       if (aborted)
@@ -1419,6 +1452,8 @@ export class MagicString {
    * @internal
    */
   _hasRemovedContent(start: number, end: number): boolean {
+    if (!this._hasRemoved)
+      return false
     // Chunks tile `original`, so only those overlapping [start, end) matter: find
     // the one holding `start`, searching from the last visited chunk as _split
     // does, and walk forward through byStart. replace/replaceAll call this once
@@ -1452,8 +1487,14 @@ export class MagicString {
 
   /** @internal */
   _replaceRegexp(searchValue: RegExp, replacement: string | ReplacementFunction): this {
+    const original = this.original
+    const isStringReplacement = typeof replacement === 'string'
+    const hasDollar = isStringReplacement && replacement.includes('$')
+
     function getReplacement(match: RegExpMatchArray, index: number, str: string): string {
-      if (typeof replacement === 'string') {
+      if (isStringReplacement) {
+        if (!hasDollar)
+          return replacement
         return expandReplacement(
           replacement,
           match[0],
@@ -1466,7 +1507,19 @@ export class MagicString {
       else {
         // `String.prototype.replace` only passes the named-capture-groups object
         // when the pattern actually has named groups - passing an `undefined`
-        // there unconditionally shifts the last argument a replacer sees
+        // there unconditionally shifts the last argument a replacer sees.
+        // Fast-path 0 and 1 capture groups to avoid `match.slice(1)` + spread.
+        const len = match.length
+        if (len === 1) {
+          return match.groups === undefined
+            ? replacement(match[0], index, str)
+            : replacement(match[0], index, str, match.groups)
+        }
+        if (len === 2) {
+          return match.groups === undefined
+            ? replacement(match[0], match[1], index, str)
+            : replacement(match[0], match[1], index, str, match.groups)
+        }
         return match.groups === undefined
           ? replacement(match[0], ...match.slice(1), index, str)
           : replacement(match[0], ...match.slice(1), index, str, match.groups)
@@ -1475,25 +1528,26 @@ export class MagicString {
     // Returns true once a surviving match has been handled, so a non-global
     // search can stop at the first match still present in the output.
     const replaceMatch = (match: RegExpMatchArray): boolean => {
-      /* v8 ignore next 2 -- `match.index` is always defined for matches from `matchAll` */
+      /* v8 ignore next 2 -- `match.index` is always defined for matches from `exec`/`matchAll` */
       if (match.index == null)
         return false
 
-      if (this._hasRemovedContent(match.index, match.index + match[0].length))
+      const matched = match[0]
+      if (this._hasRemoved && this._hasRemovedContent(match.index, match.index + matched.length))
         return false
 
-      const replacement = getReplacement(match, match.index, this.original)
-      if (replacement === match[0])
+      const nextReplacement = getReplacement(match, match.index, original)
+      if (nextReplacement === matched)
         return true
 
-      if (match[0].length === 0) {
+      if (matched.length === 0) {
         // a zero-length match spans no characters, so there is no range to
         // overwrite - the replacement is an insertion at the matched position,
         // which is what `String.prototype.replace` does for an empty match
-        this.appendRight(match.index - this.offset, replacement)
+        this.appendRight(match.index - this.offset, nextReplacement)
       }
       else {
-        this.overwrite(match.index - this.offset, match.index + match[0].length - this.offset, replacement)
+        this._update(match.index - this.offset, match.index + matched.length - this.offset, nextReplacement, false, true)
       }
       return true
     }
@@ -1502,21 +1556,37 @@ export class MagicString {
       // `String.prototype.replace` starts a global regexp from the beginning of
       // the string, so reset `lastIndex` - a regexp that has already been used
       // would otherwise resume from wherever it stopped and skip earlier matches.
-      // `matchAll` also steps over a zero-length match, where `exec` in a loop
-      // would keep rematching it at an unmoving `lastIndex` and never terminate.
       searchValue.lastIndex = 0
-      for (const match of this.original.matchAll(searchValue)) {
-        replaceMatch(match)
+      if (
+        searchValue instanceof RegExp
+        && searchValue[Symbol.matchAll] === RegExp.prototype[Symbol.matchAll]
+      ) {
+        // Clone so mutating `searchValue.lastIndex` inside a replacer cannot
+        // interfere with iteration, matching `String.prototype.matchAll`.
+        const regex = new RegExp(searchValue.source, searchValue.flags)
+        const unicode = regex.unicode || regex.unicodeSets
+        let match: RegExpExecArray | null
+        while ((match = regex.exec(original)) !== null) {
+          replaceMatch(match)
+          if (match[0].length === 0) {
+            regex.lastIndex = advanceRegexIndex(original, regex.lastIndex, unicode)
+          }
+        }
+      }
+      else {
+        for (const match of original.matchAll(searchValue)) {
+          replaceMatch(match)
+        }
       }
     }
     else {
       // `.match` respects a custom `Symbol.match`, so keep using it for the
       // first match; only when that match sits on removed content fall back to
       // scanning for the next match still present in the output
-      const match = this.original.match(searchValue)
+      const match = original.match(searchValue)
       if (match && !replaceMatch(match)) {
         const global = new RegExp(searchValue.source, `${searchValue.flags}g`)
-        for (const next of this.original.matchAll(global)) {
+        for (const next of original.matchAll(global)) {
           if (replaceMatch(next))
             break
         }

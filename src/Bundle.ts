@@ -185,6 +185,7 @@ export class Bundle {
     const byStart = new Map<number, Chunk>()
     const byEnd = new Map<number, Chunk>()
     let hasMovedChunks = false
+    let hasRemoved = false
 
     for (const [i, source] of this.sources.entries()) {
       const magicString = source.content
@@ -245,6 +246,8 @@ export class Bundle {
       magicString.storedNames.forEach(name => combined.storedNames.add(name))
       if (magicString.hasMovedChunks)
         hasMovedChunks = true
+      if (magicString._hasRemoved)
+        hasRemoved = true
 
       offset += magicString.original.length
     }
@@ -265,6 +268,7 @@ export class Bundle {
     combined.byStart = byStart
     combined.byEnd = byEnd
     combined.hasMovedChunks = hasMovedChunks
+    combined._hasRemoved = hasRemoved
 
     return combined
   }
