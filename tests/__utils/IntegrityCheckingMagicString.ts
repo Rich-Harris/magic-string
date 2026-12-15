@@ -30,7 +30,8 @@ for (const key of Object.getOwnPropertyNames(MagicString.prototype)) {
   if (key === 'constructor') {
     continue
   }
-  const func = (MagicString.prototype as unknown as Record<string, unknown>)[key]
+  const desc = Object.getOwnPropertyDescriptor(MagicString.prototype, key)
+  const func = desc?.value
   if (typeof func === 'function') {
     (IntegrityCheckingMagicString.prototype as unknown as Record<string, unknown>)[key] = function (this: IntegrityCheckingMagicString, ...args: unknown[]) {
       const result = (func as (...a: unknown[]) => unknown).apply(this, args)

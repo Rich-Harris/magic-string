@@ -10,6 +10,7 @@ import { Mappings } from './utils/Mappings.ts'
 import { MappingsEncoder } from './utils/MappingsEncoder.ts'
 
 const hasOwnProp = Object.prototype.hasOwnProperty
+const EMPTY_NAME_INDEX = new Map<string, number>()
 
 export interface BundleOptions {
   intro?: string
@@ -238,12 +239,18 @@ export class Bundle {
       }
       last = sourceLast
 
-      magicString.sourcemapLocations.forEach((index) => {
-        // a location past this source's end would land in the next source's range
-        if (index < magicString.original.length)
-          combined.sourcemapLocations.add(index + offset)
-      })
-      magicString.storedNames.forEach(name => combined.storedNames.add(name))
+      const locations = magicString._getSourcemapLocations()
+      if (locations !== null) {
+        locations.forEach((index) => {
+          // a location past this source's end would land in the next source's range
+          if (index < magicString.original.length)
+            combined.addSourcemapLocation(index + offset)
+        })
+      }
+      const names = magicString._getStoredNames()
+      if (names !== null && names.size > 0) {
+        names.forEach(name => combined.storedNames.add(name))
+      }
       if (magicString.hasMovedChunks)
         hasMovedChunks = true
       if (magicString._hasRemoved)
@@ -312,10 +319,16 @@ export class Bundle {
   /** @internal */
   _generateMappings(mappings: Mappings): { names: string[], x_google_ignoreList: number[] | undefined } {
     let ignoreList: Set<number> | undefined
-    const storedNames = new Set<string>()
-    this.sources.forEach(source => source.content.storedNames.forEach(name => storedNames.add(name)))
-    const names = [...storedNames]
-    const nameIndex = new Map(names.map((name, i) => [name, i]))
+    let storedNames: Set<string> | null = null
+    for (let i = 0; i < this.sources.length; i++) {
+      const sourceNames = this.sources[i].content._getStoredNames()
+      if (sourceNames !== null && sourceNames.size > 0) {
+        storedNames ??= new Set()
+        sourceNames.forEach(name => storedNames!.add(name))
+      }
+    }
+    const names = storedNames ? [...storedNames] : []
+    const nameIndex = names.length > 0 ? new Map(names.map((name, i) => [name, i])) : EMPTY_NAME_INDEX
 
     if (this.intro) {
       mappings.advance(this.intro)

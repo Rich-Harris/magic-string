@@ -134,7 +134,7 @@ export class Mappings {
         this.addEdit(sourceIndex, chunk.content, locateInto(lineOffsets, chunk.start, loc), name ?? -1)
       }
       else {
-        this.addUneditedChunk(sourceIndex, chunk, original, lineOffsets, locateInto(lineOffsets, chunk.start, loc), magicString.sourcemapLocations)
+        this.addUneditedChunk(sourceIndex, chunk, original, lineOffsets, locateInto(lineOffsets, chunk.start, loc), magicString._getSourcemapLocations())
       }
 
       if (chunk.outro.length)
@@ -172,7 +172,7 @@ export class Mappings {
     original: string,
     lineOffsets: number[],
     loc: SourceLocation,
-    sourcemapLocations: BitSet,
+    sourcemapLocations: BitSet | null,
   ): void {
     const end = chunk.end
     let i = chunk.start
@@ -189,8 +189,8 @@ export class Mappings {
     if (!this.hires) {
       // without hires only the first character of each line and the explicitly
       // added sourcemap locations get a segment, so walk line by line
-      const bits = sourcemapLocations.bits
-      const bitsLength = bits.length
+      const bits = sourcemapLocations ? sourcemapLocations.bits : null
+      const bitsLength = bits ? bits.length : 0
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
         const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
@@ -208,7 +208,7 @@ export class Mappings {
             this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
           }
           this.lineSegmentCount += 1
-          if (bitsLength > 0) {
+          if (bits !== null && bitsLength > 0) {
             const last = Math.min((newline - 1) >> 5, bitsLength - 1)
             for (let w = (i + 1) >> 5; w <= last; w++) {
               let word = bits[w]

@@ -39,6 +39,7 @@ export type ReplacementFunction = (substring: string, ...args: any[]) => string
 const n = '\n'
 const NEWLINE_CHAR = '\n'.charCodeAt(0)
 const CR_CHAR = '\r'.charCodeAt(0)
+const EMPTY_NAME_INDEX = new Map<string, number>()
 
 const warned = {
   insertLeft: false,
@@ -149,10 +150,64 @@ function advanceRegexIndex(str: string, index: number, unicode: boolean): number
   return second >= 0xDC00 && second <= 0xDFFF ? index + 2 : index + 1
 }
 
+const STATE: unique symbol = Symbol('MagicStringState')
+
+class MagicStringState {
+  original: string
+  offset: number
+  outro = ''
+  intro = ''
+  filename: string | undefined
+  ignoreList: boolean | undefined
+  indentExclusionRanges: MagicStringOptions['indentExclusionRanges']
+  firstChunk: Chunk | null = null
+  lastChunk: Chunk | null = null
+  lastSearchedChunk: Chunk | null = null
+  byStart: Map<number, Chunk> | null = null
+  byEnd: Map<number, Chunk> | null = null
+  sourcemapLocations: BitSet | null = null
+  storedNames: Set<string> | null = null
+  indentStr: string | null | undefined = undefined
+  hasMovedChunks = false
+  lineOffsets: number[] | null = null
+  hasRemoved = false
+
+  constructor(string: string, options?: MagicStringOptions) {
+    this.original = string
+    if (options) {
+      this.filename = options.filename
+      this.indentExclusionRanges = options.indentExclusionRanges
+      this.ignoreList = options.ignoreList
+      this.offset = options.offset || 0
+    }
+    else {
+      this.filename = undefined
+      this.indentExclusionRanges = undefined
+      this.ignoreList = undefined
+      this.offset = 0
+    }
+  }
+
+  ensureChunks(): Chunk {
+    let first = this.firstChunk
+    if (first === null) {
+      first = new Chunk(0, this.original.length, this.original)
+      this.firstChunk = first
+      this.lastChunk = first
+      this.lastSearchedChunk = first
+      this.byStart = new Map([[0, first]])
+      this.byEnd = new Map([[this.original.length, first]])
+    }
+    return first
+  }
+}
+
 export class MagicString {
   declare public readonly original: string
   declare public offset: number
 
+  /** @internal */
+  declare [STATE]: MagicStringState
   /** @internal */
   declare outro: string
   /** @internal */
@@ -186,39 +241,138 @@ export class MagicString {
   /** @internal */
   declare _hasRemoved: boolean
 
+  static {
+    // Define public & internal properties as non-enumerable prototype accessors
+    // backed by a Symbol-keyed state object so `new MagicString()` avoids
+    // Object.defineProperties overhead while preserving `Object.keys(s) === []`,
+    // `JSON.stringify(s) === '{}'`, and a byte-for-byte identical `.d.mts`.
+    Object.defineProperties(MagicString.prototype, {
+      original: {
+        get(this: MagicString) { return this[STATE]?.original },
+      },
+      offset: {
+        get(this: MagicString) { return this[STATE]?.offset },
+        set(this: MagicString, v: number) { this[STATE].offset = v },
+      },
+      intro: {
+        get(this: MagicString) { return this[STATE]?.intro },
+        set(this: MagicString, v: string) { this[STATE].intro = v },
+      },
+      outro: {
+        get(this: MagicString) { return this[STATE]?.outro },
+        set(this: MagicString, v: string) { this[STATE].outro = v },
+      },
+      filename: {
+        get(this: MagicString) { return this[STATE]?.filename },
+        set(this: MagicString, v: string | undefined) { this[STATE].filename = v },
+      },
+      ignoreList: {
+        get(this: MagicString) { return this[STATE]?.ignoreList },
+        set(this: MagicString, v: boolean | undefined) { this[STATE].ignoreList = v },
+      },
+      indentExclusionRanges: {
+        get(this: MagicString) { return this[STATE]?.indentExclusionRanges },
+        set(this: MagicString, v: MagicStringOptions['indentExclusionRanges']) { this[STATE].indentExclusionRanges = v },
+      },
+      indentStr: {
+        get(this: MagicString) { return this[STATE]?.indentStr },
+        set(this: MagicString, v: string | null | undefined) { this[STATE].indentStr = v },
+      },
+      hasMovedChunks: {
+        get(this: MagicString) { return this[STATE]?.hasMovedChunks },
+        set(this: MagicString, v: boolean) { this[STATE].hasMovedChunks = v },
+      },
+      _lineOffsets: {
+        get(this: MagicString) { return this[STATE]?.lineOffsets },
+        set(this: MagicString, v: number[] | null) { this[STATE].lineOffsets = v },
+      },
+      _hasRemoved: {
+        get(this: MagicString) { return this[STATE]?.hasRemoved },
+        set(this: MagicString, v: boolean) { this[STATE].hasRemoved = v },
+      },
+      firstChunk: {
+        get(this: MagicString) { return this[STATE]?.ensureChunks() },
+        set(this: MagicString, v: Chunk) { this[STATE].firstChunk = v },
+      },
+      lastChunk: {
+        get(this: MagicString) {
+          const state = this[STATE]
+          if (!state)
+            return undefined
+          state.ensureChunks()
+          return state.lastChunk!
+        },
+        set(this: MagicString, v: Chunk) { this[STATE].lastChunk = v },
+      },
+      lastSearchedChunk: {
+        get(this: MagicString) {
+          const state = this[STATE]
+          if (!state)
+            return undefined
+          state.ensureChunks()
+          return state.lastSearchedChunk!
+        },
+        set(this: MagicString, v: Chunk) { this[STATE].lastSearchedChunk = v },
+      },
+      byStart: {
+        get(this: MagicString) {
+          const state = this[STATE]
+          if (!state)
+            return undefined
+          state.ensureChunks()
+          return state.byStart!
+        },
+        set(this: MagicString, v: Map<number, Chunk>) { this[STATE].byStart = v },
+      },
+      byEnd: {
+        get(this: MagicString) {
+          const state = this[STATE]
+          if (!state)
+            return undefined
+          state.ensureChunks()
+          return state.byEnd!
+        },
+        set(this: MagicString, v: Map<number, Chunk>) { this[STATE].byEnd = v },
+      },
+      sourcemapLocations: {
+        get(this: MagicString) {
+          const state = this[STATE]
+          return state ? (state.sourcemapLocations ??= new BitSet()) : undefined
+        },
+        set(this: MagicString, v: BitSet) { this[STATE].sourcemapLocations = v },
+      },
+      storedNames: {
+        get(this: MagicString) {
+          const state = this[STATE]
+          return state ? (state.storedNames ??= new Set()) : undefined
+        },
+        set(this: MagicString, v: Set<string>) { this[STATE].storedNames = v },
+      },
+    })
+  }
+
   /**
    * Wraps `string` for editing; every index passed to the editing methods refers to this original string.
    */
-  constructor(string: string, options: MagicStringOptions = {}) {
-    const chunk = new Chunk(0, string.length, string)
+  constructor(string: string, options?: MagicStringOptions) {
+    this[STATE] = new MagicStringState(string, options)
+  }
 
-    Object.defineProperties(this, {
-      original: { writable: true, value: string },
-      outro: { writable: true, value: '' },
-      intro: { writable: true, value: '' },
-      firstChunk: { writable: true, value: chunk },
-      lastChunk: { writable: true, value: chunk },
-      lastSearchedChunk: { writable: true, value: chunk },
-      byStart: { writable: true, value: new Map<number, Chunk>([[0, chunk]]) },
-      byEnd: { writable: true, value: new Map<number, Chunk>([[string.length, chunk]]) },
-      filename: { writable: true, value: options.filename },
-      indentExclusionRanges: { writable: true, value: options.indentExclusionRanges },
-      sourcemapLocations: { writable: true, value: new BitSet() },
-      storedNames: { writable: true, value: new Set<string>() },
-      indentStr: { writable: true, value: undefined },
-      ignoreList: { writable: true, value: options.ignoreList },
-      offset: { writable: true, value: options.offset || 0 },
-      hasMovedChunks: { writable: true, value: false },
-      _lineOffsets: { writable: true, value: null },
-      _hasRemoved: { writable: true, value: false },
-    })
+  /** @internal */
+  _getSourcemapLocations(): BitSet | null {
+    return this[STATE].sourcemapLocations
+  }
+
+  /** @internal */
+  _getStoredNames(): Set<string> | null {
+    return this[STATE].storedNames
   }
 
   /**
    * Adds the specified character index (with respect to the original string) to sourcemap mappings, if `hires` is false.
    */
   addSourcemapLocation(char: number): void {
-    this.sourcemapLocations.add(char)
+    (this[STATE].sourcemapLocations ??= new BitSet()).add(char)
   }
 
   /**
@@ -229,7 +383,7 @@ export class MagicString {
       throw new MagicStringError(`content must be a string, got ${typeof content}`)
     }
 
-    this.outro += content
+    this[STATE].outro += content
     return this
   }
 
@@ -298,55 +452,64 @@ export class MagicString {
    * do not affect the other.
    */
   clone(): this {
-    const cloned = new MagicString(this.original, {
-      filename: this.filename,
-      ignoreList: this.ignoreList,
-      offset: this.offset,
+    const state = this[STATE]
+    const cloned = new MagicString(state.original, {
+      filename: state.filename,
+      ignoreList: state.ignoreList,
+      offset: state.offset,
     })
+    const clonedState = cloned[STATE]
 
-    let originalChunk: Chunk | null = this.firstChunk
-    let clonedChunk = (cloned.firstChunk = cloned.lastSearchedChunk = originalChunk.clone())
+    if (state.firstChunk !== null) {
+      let originalChunk: Chunk | null = state.firstChunk
+      let clonedChunk = (clonedState.firstChunk = clonedState.lastSearchedChunk = originalChunk.clone())
+      const byStart = (clonedState.byStart = new Map<number, Chunk>())
+      const byEnd = (clonedState.byEnd = new Map<number, Chunk>())
 
-    while (originalChunk) {
-      cloned.byStart.set(clonedChunk.start, clonedChunk)
-      cloned.byEnd.set(clonedChunk.end, clonedChunk)
+      while (originalChunk) {
+        byStart.set(clonedChunk.start, clonedChunk)
+        byEnd.set(clonedChunk.end, clonedChunk)
 
-      const nextOriginalChunk: Chunk | null = originalChunk.next
-      const nextClonedChunk = nextOriginalChunk && nextOriginalChunk.clone()
+        const nextOriginalChunk: Chunk | null = originalChunk.next
+        const nextClonedChunk = nextOriginalChunk && nextOriginalChunk.clone()
 
-      if (nextClonedChunk) {
-        clonedChunk.next = nextClonedChunk
-        nextClonedChunk.previous = clonedChunk
+        if (nextClonedChunk) {
+          clonedChunk.next = nextClonedChunk
+          nextClonedChunk.previous = clonedChunk
 
-        clonedChunk = nextClonedChunk
+          clonedChunk = nextClonedChunk
+        }
+
+        originalChunk = nextOriginalChunk
       }
 
-      originalChunk = nextOriginalChunk
+      clonedState.lastChunk = clonedChunk
     }
 
-    cloned.lastChunk = clonedChunk
-
-    if (this.indentExclusionRanges) {
-      cloned.indentExclusionRanges = this.indentExclusionRanges.slice() as
+    if (state.indentExclusionRanges) {
+      clonedState.indentExclusionRanges = state.indentExclusionRanges.slice() as
       | ExclusionRange
       | ExclusionRange[]
     }
 
-    cloned.sourcemapLocations = new BitSet(this.sourcemapLocations)
-    cloned.storedNames = new Set(this.storedNames)
+    if (state.sourcemapLocations !== null)
+      clonedState.sourcemapLocations = new BitSet(state.sourcemapLocations)
+    if (state.storedNames !== null)
+      clonedState.storedNames = new Set(state.storedNames)
 
-    cloned.intro = this.intro
-    cloned.outro = this.outro
-    cloned.hasMovedChunks = this.hasMovedChunks
-    cloned._lineOffsets = this._lineOffsets
-    cloned._hasRemoved = this._hasRemoved
+    clonedState.intro = state.intro
+    clonedState.outro = state.outro
+    clonedState.hasMovedChunks = state.hasMovedChunks
+    clonedState.lineOffsets = state.lineOffsets
+    clonedState.hasRemoved = state.hasRemoved
 
     return cloned as this
   }
 
   /** @internal */
   _getLineOffsets(): number[] {
-    return (this._lineOffsets ??= getLineOffsets(this.original))
+    const state = this[STATE]
+    return (state.lineOffsets ??= getLineOffsets(state.original))
   }
 
   /**
@@ -385,7 +548,12 @@ export class MagicString {
 
   /** @internal */
   _generateMappings(mappings: Mappings): string[] {
-    const names = [...this.storedNames]
+    const storedNames = this[STATE].storedNames
+    if (storedNames === null || storedNames.size === 0) {
+      mappings.addMagicString(this, 0, EMPTY_NAME_INDEX)
+      return []
+    }
+    const names = [...storedNames]
     mappings.addMagicString(this, 0, new Map(names.map((name, i) => [name, i])))
     return names
   }
@@ -877,7 +1045,7 @@ export class MagicString {
       throw new MagicStringError(`content must be a string, got ${typeof content}`)
     }
 
-    this.intro = content + this.intro
+    this[STATE].intro = content + this[STATE].intro
     return this
   }
 
@@ -1014,20 +1182,27 @@ export class MagicString {
    * Returns the last character of the generated string, or `''` if it is empty.
    */
   lastChar(): string {
-    if (this.outro.length)
-      return this.outro[this.outro.length - 1]
-    let chunk: Chunk | null = this.lastChunk
-    while (chunk) {
-      if (chunk.outro.length)
-        return chunk.outro[chunk.outro.length - 1]
-      if (chunk.content.length)
-        return chunk.content[chunk.content.length - 1]
-      if (chunk.intro.length)
-        return chunk.intro[chunk.intro.length - 1]
-      chunk = chunk.previous
+    const state = this[STATE]
+    if (state.outro.length)
+      return state.outro[state.outro.length - 1]
+    if (state.firstChunk === null) {
+      if (state.original.length)
+        return state.original[state.original.length - 1]
     }
-    if (this.intro.length)
-      return this.intro[this.intro.length - 1]
+    else {
+      let chunk: Chunk | null = state.lastChunk
+      while (chunk) {
+        if (chunk.outro.length)
+          return chunk.outro[chunk.outro.length - 1]
+        if (chunk.content.length)
+          return chunk.content[chunk.content.length - 1]
+        if (chunk.intro.length)
+          return chunk.intro[chunk.intro.length - 1]
+        chunk = chunk.previous
+      }
+    }
+    if (state.intro.length)
+      return state.intro[state.intro.length - 1]
     return ''
   }
 
@@ -1035,38 +1210,49 @@ export class MagicString {
    * Returns everything after the last newline in the generated string, or the whole string if there is no newline.
    */
   lastLine(): string {
-    let lineIndex = this.outro.lastIndexOf(n)
+    const state = this[STATE]
+    let lineIndex = state.outro.lastIndexOf(n)
     if (lineIndex !== -1)
-      return this.outro.slice(lineIndex + 1)
-    let lineStr = this.outro
-    let chunk: Chunk | null = this.lastChunk
-    while (chunk) {
-      if (chunk.outro.length > 0) {
-        lineIndex = chunk.outro.lastIndexOf(n)
+      return state.outro.slice(lineIndex + 1)
+    let lineStr = state.outro
+    if (state.firstChunk === null) {
+      if (state.original.length > 0) {
+        lineIndex = state.original.lastIndexOf(n)
         if (lineIndex !== -1)
-          return chunk.outro.slice(lineIndex + 1) + lineStr
-        lineStr = chunk.outro + lineStr
+          return state.original.slice(lineIndex + 1) + lineStr
+        lineStr = state.original + lineStr
       }
-
-      if (chunk.content.length > 0) {
-        lineIndex = chunk.content.lastIndexOf(n)
-        if (lineIndex !== -1)
-          return chunk.content.slice(lineIndex + 1) + lineStr
-        lineStr = chunk.content + lineStr
-      }
-
-      if (chunk.intro.length > 0) {
-        lineIndex = chunk.intro.lastIndexOf(n)
-        if (lineIndex !== -1)
-          return chunk.intro.slice(lineIndex + 1) + lineStr
-        lineStr = chunk.intro + lineStr
-      }
-      chunk = chunk.previous
     }
-    lineIndex = this.intro.lastIndexOf(n)
+    else {
+      let chunk: Chunk | null = state.lastChunk
+      while (chunk) {
+        if (chunk.outro.length > 0) {
+          lineIndex = chunk.outro.lastIndexOf(n)
+          if (lineIndex !== -1)
+            return chunk.outro.slice(lineIndex + 1) + lineStr
+          lineStr = chunk.outro + lineStr
+        }
+
+        if (chunk.content.length > 0) {
+          lineIndex = chunk.content.lastIndexOf(n)
+          if (lineIndex !== -1)
+            return chunk.content.slice(lineIndex + 1) + lineStr
+          lineStr = chunk.content + lineStr
+        }
+
+        if (chunk.intro.length > 0) {
+          lineIndex = chunk.intro.lastIndexOf(n)
+          if (lineIndex !== -1)
+            return chunk.intro.slice(lineIndex + 1) + lineStr
+          lineStr = chunk.intro + lineStr
+        }
+        chunk = chunk.previous
+      }
+    }
+    lineIndex = state.intro.lastIndexOf(n)
     if (lineIndex !== -1)
-      return this.intro.slice(lineIndex + 1) + lineStr
-    return this.intro + lineStr
+      return state.intro.slice(lineIndex + 1) + lineStr
+    return state.intro + lineStr
   }
 
   /**
@@ -1076,13 +1262,17 @@ export class MagicString {
    * if either index falls inside replaced content. After `move()`, a range
    * whose end now comes before its start in the output yields `''`.
    */
-  slice(start: number = 0, end: number = this.original.length - this.offset): string {
+  slice(start: number = 0, end: number = this[STATE].original.length - this[STATE].offset): string {
+    const state = this[STATE]
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
     // when nothing has moved, the end chunk precedes the start chunk exactly when start >= end
-    if (!this.hasMovedChunks && start >= end)
+    if (!state.hasMovedChunks && start >= end)
       return ''
+
+    if (state.firstChunk === null)
+      return state.original.slice(start, end)
 
     let chunk: Chunk | null | undefined = this._chunkAt(start)
 
@@ -1161,12 +1351,13 @@ export class MagicString {
    * @internal
    */
   _resolveIndex(index: number): number {
-    const resolved = index + this.offset
+    const state = this[STATE]
+    const resolved = index + state.offset
     if (!Number.isInteger(resolved)) {
       throw new MagicStringError(`index must be an integer, got ${index}`)
     }
-    if (resolved < 0 && this.original.length !== 0) {
-      return Math.max(0, resolved + this.original.length)
+    if (resolved < 0 && state.original.length !== 0) {
+      return Math.max(0, resolved + state.original.length)
     }
     return resolved
   }
@@ -1243,36 +1434,47 @@ export class MagicString {
    * Returns the generated string.
    */
   toString(): string {
-    let str = this.intro
+    const state = this[STATE]
+    if (state.firstChunk === null)
+      return state.intro + state.original + state.outro
 
-    let chunk: Chunk | null = this.firstChunk
+    let str = state.intro
+
+    let chunk: Chunk | null = state.firstChunk
     while (chunk) {
       str += chunk.toString()
       chunk = chunk.next
     }
 
-    return str + this.outro
+    return str + state.outro
   }
 
   /**
    * Returns true if the resulting source is empty (disregarding white space).
    */
   isEmpty(): boolean {
+    const state = this[STATE]
     // mirrors toString(): the string-level intro and outro bookend the chunks
-    if (this.intro.length && this.intro.trim())
+    if (state.intro.length && state.intro.trim())
       return false
-    let chunk: Chunk | null = this.firstChunk
-    while (chunk) {
-      if (
-        (chunk.intro.length && chunk.intro.trim())
-        || (chunk.content.length && chunk.content.trim())
-        || (chunk.outro.length && chunk.outro.trim())
-      ) {
+    if (state.firstChunk === null) {
+      if (state.original.length && state.original.trim())
         return false
-      }
-      chunk = chunk.next
     }
-    if (this.outro.length && this.outro.trim())
+    else {
+      let chunk: Chunk | null = state.firstChunk
+      while (chunk) {
+        if (
+          (chunk.intro.length && chunk.intro.trim())
+          || (chunk.content.length && chunk.content.trim())
+          || (chunk.outro.length && chunk.outro.trim())
+        ) {
+          return false
+        }
+        chunk = chunk.next
+      }
+    }
+    if (state.outro.length && state.outro.trim())
       return false
     return true
   }
@@ -1283,7 +1485,11 @@ export class MagicString {
    * character) is not counted, so this can differ from `s.toString().length`.
    */
   length(): number {
-    let chunk: Chunk | null = this.firstChunk
+    const state = this[STATE]
+    if (state.firstChunk === null)
+      return state.original.length
+
+    let chunk: Chunk | null = state.firstChunk
     let length = 0
     while (chunk) {
       length += chunk.intro.length + chunk.content.length + chunk.outro.length
@@ -1407,8 +1613,11 @@ export class MagicString {
    * Indicates if the string has been changed.
    */
   hasChanged(): boolean {
-    if (this.intro || this.outro)
+    const state = this[STATE]
+    if (state.intro || state.outro)
       return true
+    if (state.firstChunk === null)
+      return false
 
     // How much of `original` the chunks visited so far reproduce, which is not
     // the same as how much of it they span: an overwrite covering several
@@ -1416,7 +1625,7 @@ export class MagicString {
     // rest, so a chunk's content has to be compared against the original text
     // at the offset it is emitted at rather than against its own start and end
     let outputIndex = 0
-    let chunk: Chunk | null = this.firstChunk
+    let chunk: Chunk | null = state.firstChunk
 
     while (chunk) {
       // Any intro/outro on a chunk means content was inserted
@@ -1431,7 +1640,7 @@ export class MagicString {
       else {
         // `startsWith` with an offset compares in place, where slicing the
         // original first would allocate on every edited chunk
-        if (!this.original.startsWith(chunk.content, outputIndex))
+        if (!state.original.startsWith(chunk.content, outputIndex))
           return true
 
         outputIndex += chunk.content.length
@@ -1440,7 +1649,7 @@ export class MagicString {
       chunk = chunk.next
     }
 
-    return outputIndex !== this.original.length
+    return outputIndex !== state.original.length
   }
 
   /**
