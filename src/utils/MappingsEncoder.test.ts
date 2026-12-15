@@ -69,6 +69,19 @@ describe('mappingsEncoder', () => {
     assert.equal(encoder.finish(segments), encode([segments]))
   })
 
+  it('flushes the internal byte buffer before writing a line separator when full', () => {
+    // 4 bytes for the first segment + 3269 * 5 bytes = 16349 > FLUSH_THRESHOLD (16348),
+    // so the buffer crosses the threshold on the final segment before the semicolon
+    const line: FullSegment[] = []
+    for (let i = 0; i < 3270; i++) {
+      line.push([i, 0, 0, i])
+    }
+    const trailing: FullSegment[] = [[0, 0, 1, 0]]
+    const encoder = new MappingsEncoder()
+    encoder.endLine(line)
+    assert.equal(encoder.finish(trailing), encode([line, trailing]))
+  })
+
   it('leaves nothing in the shared buffer for another encoder to overwrite', () => {
     const encoder = new MappingsEncoder()
     const decoded: FullSegment[][] = []

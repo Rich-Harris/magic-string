@@ -779,12 +779,10 @@ export class MagicString {
     this._split(end)
     this._split(index)
 
+    // 0 <= start < end <= original.length, so _split(start) and _split(end) left chunks here
     const chunkIndex = state.chunkIndex!
-    const first = chunkIndex.getByStart(start)
-    const last = chunkIndex.getByEnd(end)
-    if (!first || !last) {
-      throw new MagicStringError(`range ${start}–${end} is out of bounds`)
-    }
+    const first = chunkIndex.getByStart(start)!
+    const last = chunkIndex.getByEnd(end)!
 
     // The splicing below assumes the chunks spanning [start, end) are still a
     // forward run in the current list. An earlier move can have interleaved a

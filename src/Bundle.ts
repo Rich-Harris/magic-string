@@ -336,7 +336,8 @@ export class Bundle {
         mappings.advance(source.separator)
       }
 
-      const sourceIndex = source.filename ? this.uniqueSourceIndexByFilename.get(source.filename) ?? -1 : -1
+      // addSource() registers every truthy filename in uniqueSourceIndexByFilename
+      const sourceIndex = source.filename ? this.uniqueSourceIndexByFilename.get(source.filename)! : -1
       mappings.addMagicString(source.content, sourceIndex, nameIndex)
 
       if (source.ignoreList && sourceIndex !== -1) {

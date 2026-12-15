@@ -266,6 +266,22 @@ describe('magicString', () => {
       assert.equal(s.toString(), 'Xa\n>b')
     })
 
+    it('should respect indentStart across multiline inserted content', () => {
+      const s = new MagicString('c')
+
+      s.prepend('a\nb\n')
+      s.indent('>', { indentStart: false })
+      assert.equal(s.toString(), 'a\n>b\n>c')
+    })
+
+    it('should keep line-start state across an excluded removed chunk', () => {
+      const s = new MagicString('abcdef')
+
+      s.remove(0, 3)
+      s.indent('>', { exclude: [0, 3] })
+      assert.equal(s.toString(), '>def')
+    })
+
     it('should return this', () => {
       const s = new MagicString('abcdefghijkl')
       assert.strictEqual(s.indent(), s)
