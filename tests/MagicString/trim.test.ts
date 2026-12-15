@@ -162,6 +162,10 @@ describe('magicString', () => {
     it('should apply the quantifier to the whole charType', () => {
       assert.equal(new MagicString('xyaxy').trimStart('x|y').toString(), 'axy')
       assert.equal(new MagicString('axx').trimEnd('x|y').toString(), 'a')
+      assert.equal(new MagicString('aby').trimStart('x|y').toString(), 'aby')
+      assert.equal(new MagicString('xab').trimEnd('x|y').toString(), 'xab')
+      assert.equal(new MagicString('ababx').trimStart('ab').toString(), 'x')
+      assert.equal(new MagicString('xabab').trimEnd('ab').toString(), 'x')
     })
   })
 
