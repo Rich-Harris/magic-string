@@ -1150,6 +1150,8 @@ export class MagicString {
     let chunk = this.byStart.get(index)
     if (chunk)
       return chunk
+    if (index < 0 || index >= this.original.length)
+      return undefined
     chunk = this.lastSearchedChunk
     const searchForward = index >= chunk.end
     while (chunk && !chunk.contains(index))

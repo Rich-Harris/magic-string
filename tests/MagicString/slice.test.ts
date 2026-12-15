@@ -21,6 +21,34 @@ describe('magicString', () => {
       assert.equal(s.slice(), '')
     })
 
+    it('handles out-of-range slices of an empty string', () => {
+      for (const offset of [-3, 0, 3]) {
+        const s = new MagicString('', { offset })
+        assert.equal(s.slice(-1 - offset), '')
+        assert.equal(s.slice(1 - offset, 2 - offset), '')
+        assert.equal(s.slice(-2 - offset, 1 - offset), '')
+        assert.equal(s.slice(-2 - offset, -1 - offset), '')
+        assert.equal(s.slice(2 - offset, 1 - offset), '')
+      }
+    })
+
+    it('keeps insertions at the empty original boundary', () => {
+      for (const offset of [-3, 0, 3]) {
+        const s = new MagicString('', { offset })
+        s.appendLeft(-offset, 'left').appendRight(-offset, 'right')
+        assert.equal(s.slice(-offset, 1 - offset), 'rightleft')
+        assert.equal(s.slice(-offset), '')
+      }
+    })
+
+    it('still validates indices when slicing an empty string', () => {
+      const s = new MagicString('')
+      for (const index of [Number.NaN, Number.POSITIVE_INFINITY, 0.5]) {
+        assert.throws(() => s.slice(index), /must be an integer/)
+        assert.throws(() => s.slice(0, index), /must be an integer/)
+      }
+    })
+
     it('defaults `end` to the original string length', () => {
       const s = new MagicString('abcdefghijkl')
       assert.equal(s.slice(3), 'defghijkl')
