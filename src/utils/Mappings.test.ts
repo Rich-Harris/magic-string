@@ -1,4 +1,5 @@
 import type { SourceLocation } from './getLocator.ts'
+import { encode } from '@jridgewell/sourcemap-codec'
 import { assert, describe, it } from 'vitest'
 import { BitSet } from '../BitSet.ts'
 import { Chunk } from '../Chunk.ts'
@@ -200,6 +201,43 @@ describe('mappings', () => {
 
       assert.isBelow(mappings.rawSegments.length, SEGMENTS_PER_FLUSH)
       assert.equal(encoder.finish(mappings.rawSegments), `AAAA${',CAAC'.repeat(SEGMENTS_PER_FLUSH + 1)}`)
+    })
+
+    it('matches decoded mappings bit-for-bit across all hires modes and line terminators', () => {
+      const samples = [
+        'ab\ncd\n',
+        '\r\nab\r\nc\rd\u2028e\u2029fg',
+        '\n\nb',
+        '\n\nbb',
+        'word_1 + word2! foo\r\nbar baz',
+      ]
+      const modes = [false, true, 'boundary', 'experimental-range'] as const
+      for (const original of samples) {
+        const offsets = getLineOffsets(original)
+        const locations = new BitSet()
+        if (original.length > 3)
+          locations.add(2)
+        for (const hires of modes) {
+          const decoded = new Mappings(hires)
+          const encoder = new MappingsEncoder()
+          const streamed = new Mappings(hires, encoder)
+          const chunk = new Chunk(0, original.length, original)
+
+          decoded.addUneditedChunk(0, chunk, original, offsets, loc(0, 0), locations)
+          streamed.addUneditedChunk(0, chunk, original, offsets, loc(0, 0), locations)
+
+          assert.equal(
+            encoder.finish(streamed.rawSegments),
+            encode(decoded.raw),
+            `hires=${String(hires)} sample=${JSON.stringify(original)}`,
+          )
+          assert.deepEqual(
+            streamed.rawRangeMappings,
+            decoded.rawRangeMappings,
+            `rangeMappings hires=${String(hires)} sample=${JSON.stringify(original)}`,
+          )
+        }
+      }
     })
   })
 })

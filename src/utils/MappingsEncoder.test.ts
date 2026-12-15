@@ -85,4 +85,40 @@ describe('mappingsEncoder', () => {
     decoded.push([])
     assert.equal(encoder.finish([]), encode(decoded))
   })
+
+  it('streams segments, hires runs, and line breaks directly', () => {
+    const encoder = new MappingsEncoder()
+    encoder.writeSegment(0, 0, 0, 0, -1)
+    encoder.writeHiresRun(5000)
+    encoder.writeEndLine()
+    encoder.writeSegment(2, 1, 3, 4, 2)
+    encoder.writeHiresRun(3)
+
+    const line0: FullSegment[] = []
+    for (let i = 0; i <= 5000; i++) line0.push([i, 0, 0, i])
+    const line1: FullSegment[] = [
+      [2, 1, 3, 4, 2],
+      [3, 1, 3, 5],
+      [4, 1, 3, 6],
+      [5, 1, 3, 7],
+    ]
+    assert.equal(encoder.finish(), encode([line0, line1]))
+  })
+
+  it('isolates interleaved direct streaming encoders', () => {
+    const outer = new MappingsEncoder()
+    outer.writeSegment(0, 0, 0, 0, -1)
+    outer.writeHiresRun(10)
+
+    const inner = new MappingsEncoder()
+    inner.writeSegment(4, 2, 5, 6, -1)
+    inner.writeEndLine()
+    assert.equal(inner.finish(), encode([[[4, 2, 5, 6]], []]))
+
+    outer.writeEndLine()
+    outer.writeSegment(0, 0, 1, 0, -1)
+    const line0: FullSegment[] = []
+    for (let i = 0; i <= 10; i++) line0.push([i, 0, 0, i])
+    assert.equal(outer.finish(), encode([line0, [[0, 0, 1, 0]]]))
+  })
 })
