@@ -307,7 +307,7 @@ export class Bundle {
 
   /** @internal */
   _generateMappings(mappings: Mappings): { names: string[], x_google_ignoreList: number[] | undefined } {
-    let x_google_ignoreList: number[] | undefined
+    let ignoreList: Set<number> | undefined
     const storedNames = new Set<string>()
     this.sources.forEach(source => source.content.storedNames.forEach(name => storedNames.add(name)))
     const names = [...storedNames]
@@ -327,14 +327,15 @@ export class Bundle {
       mappings.addMagicString(source.content, sourceIndex, nameIndex)
 
       if (source.ignoreList && sourceIndex !== -1) {
-        if (x_google_ignoreList === undefined) {
-          x_google_ignoreList = []
-        }
-        x_google_ignoreList.push(sourceIndex)
+        ignoreList ??= new Set()
+        ignoreList.add(sourceIndex)
       }
     })
 
-    return { names, x_google_ignoreList }
+    return {
+      names,
+      x_google_ignoreList: ignoreList ? [...ignoreList] : undefined,
+    }
   }
 
   /** @internal */
@@ -383,7 +384,7 @@ export class Bundle {
    * when not supplied. Each source's `indentExclusionRanges` are left unindented.
    */
   indent(indentStr?: string): this {
-    if (!arguments.length) {
+    if (indentStr === undefined) {
       indentStr = this.getIndentString()
     }
 
@@ -393,22 +394,29 @@ export class Bundle {
     let trailingNewline = !this.intro || this.intro.slice(-1) === '\n'
 
     this.sources.forEach((source, i) => {
-      const indentStart = trailingNewline || (i > 0 && /\r?\n$/.test(source.separator))
+      // `trailingNewline` tracks whether the output so far ends a line. A
+      // separator is output too: one ending in a newline starts a line, and one
+      // with other visible text continues it
+      if (i > 0) {
+        if (/\n$/.test(source.separator))
+          trailingNewline = true
+        else if (/\S/.test(source.separator))
+          trailingNewline = false
+      }
 
       source.content.indent(indentStr, {
         exclude: source.indentExclusionRanges,
-        indentStart, // : trailingNewline || /\r?\n$/.test( separator )  //true///\r?\n/.test( separator )
+        indentStart: trailingNewline,
       })
 
-      trailingNewline = source.content.lastChar() === '\n'
+      // an empty source leaves the output as it was
+      const lastChar = source.content.lastChar()
+      if (lastChar !== '')
+        trailingNewline = lastChar === '\n'
     })
 
     if (this.intro) {
-      this.intro
-        = indentStr
-          + this.intro.replace(/^[^\r\n]/gm, (match, index) => {
-            return index > 0 ? indentStr + match : match
-          })
+      this.intro = this.intro.replace(/^[^\r\n]/gm, match => indentStr + match)
     }
 
     return this
@@ -480,7 +488,7 @@ export class Bundle {
    * Trims content matching `charType` (defaults to `\s`, i.e. whitespace) from the start.
    */
   trimStart(charType?: string): this {
-    const rx = new RegExp(`^${charType || '\\s'}+`)
+    const rx = new RegExp(`^(?:${charType || '\\s'})+`)
     this.intro = this.intro.replace(rx, '')
 
     if (!this.intro) {
@@ -509,7 +517,7 @@ export class Bundle {
    * Trims content matching `charType` (defaults to `\s`, i.e. whitespace) from the end.
    */
   trimEnd(charType?: string): this {
-    const rx = new RegExp(`${charType || '\\s'}+$`)
+    const rx = new RegExp(`(?:${charType || '\\s'})+$`)
 
     for (let i = this.sources.length - 1; i >= 0; i -= 1) {
       const source = this.sources[i]

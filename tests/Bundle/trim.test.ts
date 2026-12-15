@@ -133,5 +133,16 @@ describe('bundle', () => {
       assert.equal(b1.toString(), 'a')
       assert.equal(b2.toString(), 'a \n')
     })
+
+    it('should apply the quantifier to the whole charType', () => {
+      const b = new Bundle()
+
+      b.prepend('xy')
+      b.addSource({ content: new MagicString('a') })
+      b.addSource({ content: new MagicString(''), separator: 'yx' })
+
+      b.trim('x|y')
+      assert.equal(b.toString(), 'a')
+    })
   })
 })

@@ -85,14 +85,9 @@ describe('magicString', () => {
       s.trimStart()
 
       assert.equal(s.toString(), 'xyzb')
-
-      for (const line of s.generateDecodedMap({ source: 'in.js' }).mappings) {
-        for (const segment of line) {
-          if (segment.length > 1) {
-            assert.ok(segment[1]! >= 0 && segment[2]! >= 0 && segment[3]! >= 0, `segment ${JSON.stringify(segment)} points outside the original`)
-          }
-        }
-      }
+      assert.deepEqual(s.generateDecodedMap({ source: 'in.js' }).mappings, [
+        [[0, 0, 0, 0], [3, 0, 0, 1]],
+      ])
     })
 
     it('should trim the end of a replacement that is longer than the range it replaces', () => {
@@ -157,6 +152,15 @@ describe('magicString', () => {
       const s = new MagicString('    \n')
       s.appendRight(4, 'test')
       assert.strictEqual(s.trim().toString(), 'test')
+    })
+
+    it('should apply the quantifier to the whole charType', () => {
+      assert.equal(new MagicString('xyaxy').trimStart('x|y').toString(), 'axy')
+      assert.equal(new MagicString('axx').trimEnd('x|y').toString(), 'a')
+      assert.equal(new MagicString('aby').trimStart('x|y').toString(), 'aby')
+      assert.equal(new MagicString('xab').trimEnd('x|y').toString(), 'xab')
+      assert.equal(new MagicString('ababx').trimStart('ab').toString(), 'x')
+      assert.equal(new MagicString('xabab').trimEnd('ab').toString(), 'x')
     })
   })
 
