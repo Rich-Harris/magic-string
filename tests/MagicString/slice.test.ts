@@ -264,7 +264,11 @@ describe('magicString', () => {
 
       assert.equal(s.toString(), 'ghabXfij')
       assert.equal(s.slice(3, 1), '')
+      assert.equal(s.slice(3, 7), '')
+      assert.equal(s.slice(3, 0), '')
+      assert.throws(() => s.slice(3, 4), /slice start anchor/)
       assert.throws(() => s.slice(3, 9), /slice start anchor/)
+      assert.throws(() => s.slice(3, 100), /slice start anchor/)
       assert.throws(() => s.slice(6, 4), /slice end anchor/)
     })
 

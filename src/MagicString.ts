@@ -1033,29 +1033,27 @@ export class MagicString {
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
-    let result = ''
+    // when nothing has moved, the end chunk precedes the start chunk exactly when start >= end
+    if (!this.hasMovedChunks && start >= end)
+      return ''
 
-    let chunk: Chunk | null | undefined
-    if (this.hasMovedChunks) {
-      // chunks are no longer in original order: walking the output from the
-      // chunk holding `start` without reaching `end` means `end` comes first
-      chunk = this._chunkAt(start)
-    }
-    else {
-      // in original order the end chunk precedes the start chunk exactly when
-      // start >= end, which is the empty slice
-      if (start >= end)
-        return result
-      chunk = this._chunkAt(start)
-    }
+    let chunk: Chunk | null | undefined = this._chunkAt(start)
 
     if (chunk && chunk.edited && chunk.start !== start) {
       // after `move()`, an end that comes first still yields `''` rather than throwing
-      if (this.hasMovedChunks && this._endPrecedes(chunk, end))
-        return result
+      if (this.hasMovedChunks && end <= this.original.length) {
+        while (chunk) {
+          if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0))
+            break
+          chunk = chunk.next
+        }
+        if (!chunk)
+          return ''
+      }
       throw new MagicStringError(`cannot use edited character ${start} as slice start anchor`)
     }
 
+    let result = ''
     const startChunk = chunk
     while (chunk) {
       // for end === 0 the slice ends at the very start of the original, so stop
@@ -1124,23 +1122,6 @@ export class MagicString {
       return Math.max(0, resolved + this.original.length)
     }
     return resolved
-  }
-
-  /**
-   * Whether the chunk holding `end` comes before `chunk` in the output, which
-   * after `move()` makes the slice from `chunk` to `end` empty.
-   *
-   * @internal
-   */
-  _endPrecedes(chunk: Chunk | null, end: number): boolean {
-    if (end > this.original.length)
-      return false
-    while (chunk) {
-      if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0))
-        return false
-      chunk = chunk.next
-    }
-    return true
   }
 
   /**
