@@ -104,9 +104,31 @@ describe('mappings', () => {
       assert.equal(mappings.generatedCodeColumn, 1)
       assert.deepEqual(mappings.raw, [[], [], []])
     })
+
+    it('treats a leading LF as completing a preceding CR', () => {
+      const mappings = new Mappings(false)
+      mappings.advance('a\r')
+      mappings.advance('\nb')
+
+      assert.equal(mappings.generatedCodeLine, 1)
+      assert.equal(mappings.generatedCodeColumn, 1)
+      assert.deepEqual(mappings.raw, [[], []])
+    })
   })
 
   describe('addUneditedChunk', () => {
+    it('does nothing for an empty chunk', () => {
+      const mappings = new Mappings(false)
+      const original = ''
+      const chunk = new Chunk(0, 0, original)
+
+      mappings.addUneditedChunk(0, chunk, original, getLineOffsets(original), loc(0, 0), new BitSet())
+
+      assert.deepEqual(mappings.raw, [[]])
+      assert.equal(mappings.generatedCodeLine, 0)
+      assert.equal(mappings.generatedCodeColumn, 0)
+    })
+
     it('adds one segment per line by default (non-hires)', () => {
       const mappings = new Mappings(false)
       const original = 'ab\ncd'

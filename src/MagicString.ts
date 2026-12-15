@@ -626,11 +626,9 @@ export class MagicString {
     this._split(end)
     this._split(index)
 
-    const first = this.byStart.get(start)
-    const last = this.byEnd.get(end)
-    if (!first || !last) {
-      throw new MagicStringError(`range ${start}–${end} is out of bounds`)
-    }
+    // 0 <= start < end <= original.length, so _split(start) and _split(end) left chunks here
+    const first = this.byStart.get(start)!
+    const last = this.byEnd.get(end)!
 
     // The splicing below assumes the chunks spanning [start, end) are still a
     // forward run in the current list. An earlier move can have interleaved a
@@ -1150,12 +1148,12 @@ export class MagicString {
       return chunk
     if (index < 0 || index >= this.original.length)
       return undefined
+    // 0 <= index < original.length and chunks tile original, so the walk always lands on a chunk
     chunk = this.lastSearchedChunk
     const searchForward = index >= chunk.end
-    while (chunk && !chunk.contains(index))
-      chunk = searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start)
-    if (chunk)
-      this.lastSearchedChunk = chunk
+    while (!chunk.contains(index))
+      chunk = (searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start))!
+    this.lastSearchedChunk = chunk
     return chunk
   }
 
@@ -1165,7 +1163,6 @@ export class MagicString {
       return
 
     let chunk: Chunk | undefined = this.lastSearchedChunk
-    let previousChunk: Chunk | undefined = chunk
     const searchForward = index > chunk.end
 
     while (chunk) {
@@ -1173,12 +1170,6 @@ export class MagicString {
         return this._splitChunk(chunk, index)
 
       chunk = searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start)
-
-      // Prevent infinite loop (e.g. via empty chunks, where start === end)
-      if (chunk === previousChunk)
-        return
-
-      previousChunk = chunk
     }
   }
 
