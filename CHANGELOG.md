@@ -1,3 +1,25 @@
+# [1.5.0](https://github.com/Rich-Harris/magic-string/compare/v1.4.5...v1.5.0) (2026-12-15)
+
+### Bug Fixes
+
+* apply the trim quantifier to the whole charType ([#396](https://github.com/Rich-Harris/magic-string/issues/396)) ([a420690](https://github.com/Rich-Harris/magic-string/commit/a420690b86a9e791dbd920fa11d7e7a9589379ab))
+* avoid hangs when slicing empty strings ([#392](https://github.com/Rich-Harris/magic-string/issues/392)) ([1ac59b5](https://github.com/Rich-Harris/magic-string/commit/1ac59b5b50cb3018b1207e5f93089ecd807e628e))
+* **bundle:** handle undefined and leading blank intro lines in indent() ([#391](https://github.com/Rich-Harris/magic-string/issues/391)) ([d5ac43a](https://github.com/Rich-Harris/magic-string/commit/d5ac43ae09abf377c37f913aaf4195faf17883c7)), references [#386](https://github.com/Rich-Harris/magic-string/issues/386)
+* **bundle:** indent the source after an empty one ([#386](https://github.com/Rich-Harris/magic-string/issues/386)) ([0584776](https://github.com/Rich-Harris/magic-string/commit/0584776b8baab73940a70de3ff9901741c61a7cc)), references [Bundle#indent](https://github.com/Bundle/issues/indent)
+* don't store the name when update throws across a split point ([#395](https://github.com/Rich-Harris/magic-string/issues/395)) ([88a36e5](https://github.com/Rich-Harris/magic-string/commit/88a36e5c947f1213f8dfc77a37732696289f7545))
+* keep the content around a moved range in `update` ([#385](https://github.com/Rich-Harris/magic-string/issues/385)) ([b99d4bf](https://github.com/Rich-Harris/magic-string/commit/b99d4bfcc2e8bc274d5b5effd78f6d98b2d10ab7)), references [#371](https://github.com/Rich-Harris/magic-string/issues/371)
+* list each source once in x_google_ignoreList ([#397](https://github.com/Rich-Harris/magic-string/issues/397)) ([603601f](https://github.com/Rich-Harris/magic-string/commit/603601fd315e42755eccd2076ab0d18ef9e7816e))
+* replace an empty match in an empty string ([#384](https://github.com/Rich-Harris/magic-string/issues/384)) ([7d8a1bb](https://github.com/Rich-Harris/magic-string/commit/7d8a1bbd36272f3b8bd7d30cd7387255530ecf26)), references [#366](https://github.com/Rich-Harris/magic-string/issues/366)
+* **sourcemap:** start ranges after leading newlines ([#390](https://github.com/Rich-Harris/magic-string/issues/390)) ([c4c9dec](https://github.com/Rich-Harris/magic-string/commit/c4c9dec185e8d443c5c3626cfcc7242379210825))
+* stop getRelativePath from looping when the target is the source directory ([#394](https://github.com/Rich-Harris/magic-string/issues/394)) ([5344055](https://github.com/Rich-Harris/magic-string/commit/534405568b94f95a549b546a5ba0815081235f64))
+* treat every ECMAScript line terminator as a source map line break ([#383](https://github.com/Rich-Harris/magic-string/issues/383)) ([2e9684c](https://github.com/Rich-Harris/magic-string/commit/2e9684cc5ba06879aa356dc44382944421764d5e))
+
+### Performance Improvements
+
+* **indent:** guess the indent in one pass and skip the regexp for single-line pieces ([#393](https://github.com/Rich-Harris/magic-string/issues/393)) ([59af38d](https://github.com/Rich-Harris/magic-string/commit/59af38da01bf36a743ae5896d9c32cdaedfd6ea5))
+* keep slice() linear after move() ([#398](https://github.com/Rich-Harris/magic-string/issues/398)) ([a4bf4f3](https://github.com/Rich-Harris/magic-string/commit/a4bf4f30828a136c81e45a9572ddf8bd7d037db4))
+* optimize chunk indexing, construction, and sourcemap generation ([#406](https://github.com/Rich-Harris/magic-string/issues/406)) ([fd2a9df](https://github.com/Rich-Harris/magic-string/commit/fd2a9df1b893a05e530738f9899581ee5c15442e))
+
 ## [1.4.5](https://github.com/Rich-Harris/magic-string/compare/v1.4.4...v1.4.5) (2026-10-27)
 
 ### Bug Fixes
