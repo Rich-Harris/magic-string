@@ -4,7 +4,7 @@ export interface SourceLocation {
 }
 
 // ECMAScript LineTerminatorSequence: LF, CR, CRLF, LS (U+2028) and PS (U+2029)
-export const LINE_TERMINATOR = /\r\n?|[\n\u2028\u2029]/g
+export const LINE_TERMINATOR: RegExp = /\r\n?|[\n\u2028\u2029]/g
 
 /** The index at which each line of `source` starts. */
 export function getLineOffsets(source: string): number[] {

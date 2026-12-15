@@ -715,10 +715,13 @@ describe('magicString', () => {
       const hiresModes = [false, true, 'boundary', 'experimental-range'] as const
 
       for (const hires of hiresModes) {
-        const expected = new MagicString('a\nb').generateMap({ hires }).mappings
-        for (const terminator of ['\r', '\r\n', '\u2028', '\u2029']) {
-          const map = new MagicString(`a${terminator}b`).generateMap({ hires })
-          assert.equal(map.mappings, expected, `hires: ${hires}, terminator: ${JSON.stringify(terminator)}`)
+        for (const template of ['a\nb', 'a\n']) {
+          const expected = new MagicString(template).generateMap({ hires })
+          for (const terminator of ['\r', '\r\n', '\u2028', '\u2029']) {
+            const map = new MagicString(template.replace('\n', terminator)).generateMap({ hires })
+            assert.equal(map.mappings, expected.mappings, `hires: ${hires}, template: ${JSON.stringify(template)}, terminator: ${JSON.stringify(terminator)}`)
+            assert.equal(map.rangeMappings, expected.rangeMappings, `hires: ${hires}, template: ${JSON.stringify(template)}, terminator: ${JSON.stringify(terminator)}`)
+          }
         }
       }
     })
@@ -735,14 +738,17 @@ describe('magicString', () => {
     })
 
     it('counts a CRLF split across chunks as one line break', () => {
-      for (const hires of [false, true] as const) {
+      for (const hires of [false, true, 'boundary', 'experimental-range'] as const) {
         const s = new MagicString('ab\r\ncd')
         s.overwrite(0, 3, 'AB\r')
 
-        const smc = new SourceMapConsumer(s.generateMap({ hires }) as unknown as RawSourceMap)
-        const loc = smc.originalPositionFor({ line: 2, column: 0 })
-        assert.equal(loc.line, 2, `hires: ${hires}`)
-        assert.equal(loc.column, 0, `hires: ${hires}`)
+        const expected = new MagicString('ab\ncd')
+        expected.overwrite(0, 3, 'AB\n')
+
+        const map = s.generateMap({ hires })
+        const expectedMap = expected.generateMap({ hires })
+        assert.equal(map.mappings, expectedMap.mappings, `hires: ${hires}`)
+        assert.equal(map.rangeMappings, expectedMap.rangeMappings, `hires: ${hires}`)
       }
     })
 

@@ -64,6 +64,19 @@ describe('mappings', () => {
       assert.equal(mappings.generatedCodeLine, 1)
       assert.equal(mappings.generatedCodeColumn, 0)
     })
+
+    it('does not add a segment when a lone LF completes a preceding CR', () => {
+      const mappings = new Mappings(false)
+      mappings.addEdit(0, 'ab\r', loc(0, 0), -1)
+      mappings.addEdit(0, '\n', loc(0, 3), -1)
+
+      assert.deepEqual(mappings.raw, [
+        [[0, 0, 0, 0]],
+        [],
+      ])
+      assert.equal(mappings.generatedCodeLine, 1)
+      assert.equal(mappings.generatedCodeColumn, 0)
+    })
   })
 
   describe('advance', () => {

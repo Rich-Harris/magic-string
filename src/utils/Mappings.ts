@@ -112,7 +112,7 @@ export class Mappings {
     LINE_TERMINATOR.lastIndex = lineStart
     // add a segment for each line in the content, except the empty one after a
     // trailing line terminator, else code afterwards would fill one line too many
-    do {
+    while (lineStart < content.length) {
       const segment: FullSegment = [this.generatedCodeColumn, sourceIndex, loc.line, loc.column]
       if (nameIndex >= 0)
         segment.push(nameIndex)
@@ -122,7 +122,7 @@ export class Mappings {
         break
       this.nextLine()
       lineStart = LINE_TERMINATOR.lastIndex
-    } while (lineStart < content.length)
+    }
 
     this.generatedCodeColumn += content.length - lineStart
     this.afterCR = content.charCodeAt(content.length - 1) === CR
@@ -149,6 +149,7 @@ export class Mappings {
       const boundary = this.hires === 'boundary'
       const experimentalRange = this.hires === 'experimental-range'
       const encoder = experimentalRange ? null : this.encoder
+      const start = i
       // when iterating each char, check if it's in a word boundary
       let charInHiresBoundary = false
       while (i < end) {
@@ -157,17 +158,17 @@ export class Mappings {
           encoder.segments(this.rawSegments)
           this.rawSegments.length = 0
         }
-        if (experimentalRange && i + 1 >= end) {
+        const code = original.charCodeAt(i)
+        const isCRLF = code === CR && i + 1 < end && original.charCodeAt(i + 1) === LF
+        if (experimentalRange && i + (isCRLF ? 2 : 1) >= end) {
           this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
         }
-        const code = original.charCodeAt(i)
         if (isLineTerminator(code)) {
-          // the LF of a CRLF: the CR already ended the line
-          if (code !== LF || i === chunk.start || original.charCodeAt(i - 1) !== CR) {
-            loc.line += 1
-            loc.column = 0
-            this.nextLine()
-          }
+          loc.line += 1
+          loc.column = 0
+          this.nextLine()
+          if (isCRLF)
+            i += 1
           charInHiresBoundary = false
         }
         else {
@@ -187,7 +188,7 @@ export class Mappings {
             }
           }
           else if (experimentalRange) {
-            if (i === chunk.start) {
+            if (i === start) {
               this.rawRangeMappingsIndices.push(this.rawSegments.length)
               this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
             }
@@ -207,9 +208,14 @@ export class Mappings {
       // char by char
       const bits = sourcemapLocations.bits
       while (i < end) {
-        const nextLineStart = loc.line + 1 < lineOffsets.length ? lineOffsets[loc.line + 1] : Infinity
-        const terminatorLength = original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1
-        const newline = Math.min(nextLineStart - terminatorLength, end)
+        const hasNextLine = loc.line + 1 < lineOffsets.length
+        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
+        const newline = hasNextLine
+          ? Math.min(
+              nextLineStart - (original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1),
+              end,
+            )
+          : end
         if (newline > i) {
           this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
           for (let w = (i + 1) >> 5, last = (newline - 1) >> 5; w <= last; w++) {
@@ -244,6 +250,9 @@ export class Mappings {
   }
 
   advance(str: string): void {
+    if (!str)
+      return
+
     let lineStart = this.completesCRLF(str.charCodeAt(0)) ? 1 : 0
     LINE_TERMINATOR.lastIndex = lineStart
     while (LINE_TERMINATOR.test(str)) {
@@ -252,7 +261,6 @@ export class Mappings {
     }
 
     this.generatedCodeColumn += str.length - lineStart
-    if (str.length)
-      this.afterCR = str.charCodeAt(str.length - 1) === CR
+    this.afterCR = str.charCodeAt(str.length - 1) === CR
   }
 }
