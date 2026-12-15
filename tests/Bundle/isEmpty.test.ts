@@ -28,7 +28,10 @@ describe('bundle', () => {
       const b = new Bundle()
 
       b.addSource(new MagicString(''))
-      b.addSource({ content: new MagicString(''), separator: ';' })
+      b.addSource({
+        content: new MagicString(''),
+        separator: ';',
+      })
 
       assert.equal(b.toString(), ';')
       assert.equal(b.isEmpty(), false)

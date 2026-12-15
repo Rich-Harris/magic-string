@@ -98,7 +98,9 @@ export class SourceMap {
     this.sources = properties.sources
     this.sourcesContent = properties.sourcesContent
     this.names = properties.names
-    this.mappings = typeof properties.mappings === 'string' ? properties.mappings : encode(properties.mappings)
+    this.mappings = typeof properties.mappings === 'string'
+      ? properties.mappings
+      : encode(properties.mappings)
     if (typeof properties.x_google_ignoreList !== 'undefined') {
       this.x_google_ignoreList = properties.x_google_ignoreList
     }

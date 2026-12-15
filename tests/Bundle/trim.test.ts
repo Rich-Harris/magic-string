@@ -44,8 +44,12 @@ describe('bundle', () => {
     it('should trim a whitespace separator', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('   ') })
-      b.addSource({ content: new MagicString('   abc') })
+      b.addSource({
+        content: new MagicString('   '),
+      })
+      b.addSource({
+        content: new MagicString('   abc'),
+      })
 
       b.trimStart()
       assert.equal(b.toString(), 'abc')
@@ -54,8 +58,12 @@ describe('bundle', () => {
     it('should trim a whitespace separator from the end', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('abc   ') })
-      b.addSource({ content: new MagicString('   ') })
+      b.addSource({
+        content: new MagicString('abc   '),
+      })
+      b.addSource({
+        content: new MagicString('   '),
+      })
 
       b.trimEnd()
       assert.equal(b.toString(), 'abc')
@@ -64,8 +72,12 @@ describe('bundle', () => {
     it('should empty a bundle of whitespace sources', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('  ') })
-      b.addSource({ content: new MagicString('  ') })
+      b.addSource({
+        content: new MagicString('  '),
+      })
+      b.addSource({
+        content: new MagicString('  '),
+      })
 
       b.trim()
       assert.equal(b.toString(), '')
@@ -74,8 +86,12 @@ describe('bundle', () => {
     it('should stop at a separator that is not whitespace', () => {
       const b = new Bundle({ separator: ';' })
 
-      b.addSource({ content: new MagicString('   ') })
-      b.addSource({ content: new MagicString('   abc') })
+      b.addSource({
+        content: new MagicString('   '),
+      })
+      b.addSource({
+        content: new MagicString('   abc'),
+      })
 
       b.trimStart()
       assert.equal(b.toString(), ';   abc')
@@ -84,7 +100,9 @@ describe('bundle', () => {
     it('should trim empty lines with trimLines', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('\n\nabc\n\n') })
+      b.addSource({
+        content: new MagicString('\n\nabc\n\n'),
+      })
 
       b.trimLines()
       assert.equal(b.toString(), 'abc')
@@ -93,8 +111,12 @@ describe('bundle', () => {
     it('should stop trimEnd at a separator that is not whitespace', () => {
       const b = new Bundle({ separator: ';' })
 
-      b.addSource({ content: new MagicString('abc   ') })
-      b.addSource({ content: new MagicString('   ') })
+      b.addSource({
+        content: new MagicString('abc   '),
+      })
+      b.addSource({
+        content: new MagicString('   '),
+      })
 
       b.trimEnd()
       assert.equal(b.toString(), 'abc   ;')
@@ -103,8 +125,12 @@ describe('bundle', () => {
     it('should stop trimStart at a blank source that still has appended content', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('   ').append('X') })
-      b.addSource({ content: new MagicString('  Y') })
+      b.addSource({
+        content: new MagicString('   ').append('X'),
+      })
+      b.addSource({
+        content: new MagicString('  Y'),
+      })
 
       b.trimStart()
       assert.equal(b.toString(), 'X\n  Y')
@@ -113,15 +139,22 @@ describe('bundle', () => {
     it('should stop trimEnd at a blank source that still has prepended content', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('Y  ') })
-      b.addSource({ content: new MagicString('   ').prepend('X') })
+      b.addSource({
+        content: new MagicString('Y  '),
+      })
+      b.addSource({
+        content: new MagicString('   ').prepend('X'),
+      })
 
       b.trimEnd()
       assert.equal(b.toString(), 'Y  \nX')
     })
 
     it('does not trim the separator of a sibling bundle given the same description', () => {
-      const description = { content: new MagicString(''), separator: ' \n' }
+      const description = {
+        content: new MagicString(''),
+        separator: ' \n',
+      }
       const b1 = new Bundle()
       const b2 = new Bundle()
 
@@ -138,8 +171,13 @@ describe('bundle', () => {
       const b = new Bundle()
 
       b.prepend('xy')
-      b.addSource({ content: new MagicString('a') })
-      b.addSource({ content: new MagicString(''), separator: 'yx' })
+      b.addSource({
+        content: new MagicString('a'),
+      })
+      b.addSource({
+        content: new MagicString(''),
+        separator: 'yx',
+      })
 
       b.trim('x|y')
       assert.equal(b.toString(), 'a')

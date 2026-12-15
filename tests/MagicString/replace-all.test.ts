@@ -110,8 +110,20 @@ describe('magicString', () => {
       })
       assert.strictEqual(s.toString(), 'ba dc')
       assert.deepEqual(seen, [
-        ['ab', 'a', 'b', 0, { a: 'a', b: 'b' }],
-        ['cd', 'c', 'd', 3, { a: 'c', b: 'd' }],
+        [
+          'ab',
+          'a',
+          'b',
+          0,
+          { a: 'a', b: 'b' },
+        ],
+        [
+          'cd',
+          'c',
+          'd',
+          3,
+          { a: 'c', b: 'd' },
+        ],
       ])
     })
 

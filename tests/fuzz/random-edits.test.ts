@@ -18,7 +18,18 @@ const count = Number(process.env.FUZZ_SEQUENCES ?? 1000)
 
 const ALPHABET = 'abcdefghij'
 const CONTENTS = ['', 'X', 'yz', '\n']
-const KINDS = ['append', 'prepend', 'appendLeft', 'appendRight', 'prependLeft', 'prependRight', 'update', 'overwrite', 'remove', 'reset'] as const
+const KINDS = [
+  'append',
+  'prepend',
+  'appendLeft',
+  'appendRight',
+  'prependLeft',
+  'prependRight',
+  'update',
+  'overwrite',
+  'remove',
+  'reset',
+] as const
 
 interface Editable {
   append: (content: string) => void
@@ -64,21 +75,43 @@ function generate(random: () => number): { original: string, ops: Op[] } {
     switch (kind) {
       case 'append':
       case 'prepend':
-        return { kind, content: pick(CONTENTS) }
+        return {
+          kind,
+          content: pick(CONTENTS),
+        }
       case 'appendLeft':
       case 'appendRight':
       case 'prependLeft':
       case 'prependRight':
-        return { kind, index: int(n + 1), content: pick(CONTENTS) }
+        return {
+          kind,
+          index: int(n + 1),
+          content: pick(CONTENTS),
+        }
       case 'update':
-        return { kind, ...range(), content: pick(CONTENTS), overwrite: random() < 0.5 }
+        return {
+          kind,
+          ...range(),
+          content: pick(CONTENTS),
+          overwrite: random() < 0.5,
+        }
       case 'overwrite':
-        return { kind, ...range(), content: pick(CONTENTS) }
+        return {
+          kind,
+          ...range(),
+          content: pick(CONTENTS),
+        }
       default:
-        return { kind, ...range() }
+        return {
+          kind,
+          ...range(),
+        }
     }
   })
-  return { original: ALPHABET.slice(0, n), ops }
+  return {
+    original: ALPHABET.slice(0, n),
+    ops,
+  }
 }
 
 function applyOp(target: Editable, op: Op): void {
@@ -102,7 +135,9 @@ function applyOp(target: Editable, op: Op): void {
 }
 
 function formatOp(op: Op): string {
-  const content = 'content' in op ? JSON.stringify(op.content) : ''
+  const content = 'content' in op
+    ? JSON.stringify(op.content)
+    : ''
   switch (op.kind) {
     case 'append':
     case 'prepend':
@@ -158,7 +193,9 @@ function check(original: string, ops: Op[], random: () => number): string | null
   let output = original
 
   const differ = (property: string, expected: string | number | boolean, actual: string | number | boolean): string | null =>
-    Object.is(expected, actual) ? null : `${property}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
+    Object.is(expected, actual)
+      ? null
+      : `${property}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
 
   for (const [k, op] of ops.entries()) {
     const at = `after op ${k + 1} (${formatOp(op)}): `
@@ -171,7 +208,9 @@ function check(original: string, ops: Op[], random: () => number): string | null
 
     const failure
       = differ('throws', modelThrew, threw)
-        ?? (threw ? differ('atomicity', before, output) : null)
+        ?? (threw
+          ? differ('atomicity', before, output)
+          : null)
         ?? differ('toString', model.toString(), output)
         ?? differ('length', model.length(), s.length())
         ?? differ('hasChanged', model.hasChanged(), s.hasChanged())
@@ -242,10 +281,15 @@ describe('magicString', () => {
           failure = check(original, ops, random)
         }
         catch (e) {
-          failure = `crash: ${e instanceof Error ? e.message : String(e)}`
+          failure = `crash: ${e instanceof Error
+            ? e.message
+            : String(e)}`
         }
         if (failure) {
-          const replay = [`const s = new MagicString(${JSON.stringify(original)})`, ...ops.map(formatOp)].join('; ')
+          const replay = [
+            `const s = new MagicString(${JSON.stringify(original)})`,
+            ...ops.map(formatOp),
+          ].join('; ')
           failures.push({ ops, report: `FUZZ_SEED=${seed} sequence ${i}\n  ${replay}\n  ${failure}` })
         }
       }

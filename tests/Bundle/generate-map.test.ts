@@ -322,16 +322,33 @@ describe('bundle', () => {
         file: 'output.js',
       })
 
-      assert.deepEqual(map.sources, ['one.js', 'two.js', 'three.js', 'four.js'])
+      assert.deepEqual(map.sources, [
+        'one.js',
+        'two.js',
+        'three.js',
+        'four.js',
+      ])
       assert.deepEqual(map.x_google_ignoreList, [1, 2])
     })
 
     it('lists a source index once in x_google_ignoreList when sources share a filename', () => {
       const b = new Bundle()
 
-      b.addSource({ filename: 'a.js', content: new MagicString('a'), ignoreList: true })
-      b.addSource({ filename: 'b.js', content: new MagicString('b'), ignoreList: true })
-      b.addSource({ filename: 'a.js', content: new MagicString('a'), ignoreList: true })
+      b.addSource({
+        filename: 'a.js',
+        content: new MagicString('a'),
+        ignoreList: true,
+      })
+      b.addSource({
+        filename: 'b.js',
+        content: new MagicString('b'),
+        ignoreList: true,
+      })
+      b.addSource({
+        filename: 'a.js',
+        content: new MagicString('a'),
+        ignoreList: true,
+      })
 
       assert.deepEqual(b.generateMap().x_google_ignoreList, [0, 1])
       assert.deepEqual(b.generateDecodedMap().x_google_ignoreList, [0, 1])
@@ -355,7 +372,9 @@ describe('bundle', () => {
         ],
       ])
 
-      assert.deepEqual(decoded.rangeMappings, [[0, 2]])
+      assert.deepEqual(decoded.rangeMappings, [
+        [0, 2],
+      ])
 
       const map = b.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'AAAA,EAAE,ICAF,EAAE')
@@ -372,11 +391,21 @@ describe('bundle', () => {
       const decoded = b.generateDecodedMap({ hires: 'experimental-range' })
 
       assert.deepEqual(decoded.mappings, [
-        [[0, 0, 0, 0], [2, 0, 0, 2]],
+        [
+          [0, 0, 0, 0],
+          [2, 0, 0, 2],
+        ],
         [],
-        [[0, 1, 2, 0], [1, 1, 2, 1]],
+        [
+          [0, 1, 2, 0],
+          [1, 1, 2, 1],
+        ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [[0], [], [0]])
+      assert.deepEqual(decoded.rangeMappings, [
+        [0],
+        [],
+        [0],
+      ])
 
       const map = b.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'AAAA,EAAE;;ACEF,CAAC')
@@ -393,10 +422,19 @@ describe('bundle', () => {
       const decoded = b.generateDecodedMap({ hires: 'experimental-range' })
 
       assert.deepEqual(decoded.mappings, [
-        [[0, 0, 0, 0], [2, 0, 0, 2]],
-        [[0, 1, 0, 0], [2, 1, 0, 2]],
+        [
+          [0, 0, 0, 0],
+          [2, 0, 0, 2],
+        ],
+        [
+          [0, 1, 0, 0],
+          [2, 1, 0, 2],
+        ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [[0], [0]])
+      assert.deepEqual(decoded.rangeMappings, [
+        [0],
+        [0],
+      ])
 
       const map = b.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'AAAA,EAAE;ACAF,EAAE')
@@ -413,12 +451,23 @@ describe('bundle', () => {
       const decoded = b.generateDecodedMap({ hires: 'experimental-range' })
 
       assert.deepEqual(decoded.mappings, [
-        [[0, 0, 0, 0]],
-        [[2, 0, 1, 2]],
-        [[0, 1, 0, 0], [2, 1, 0, 2]],
+        [
+          [0, 0, 0, 0],
+        ],
+        [
+          [2, 0, 1, 2],
+        ],
+        [
+          [0, 1, 0, 0],
+          [2, 1, 0, 2],
+        ],
       ])
 
-      assert.deepEqual(decoded.rangeMappings, [[0], [], [0]])
+      assert.deepEqual(decoded.rangeMappings, [
+        [0],
+        [],
+        [0],
+      ])
 
       const map = b.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'AAAA;EACE;ACDF,EAAE')
@@ -428,7 +477,9 @@ describe('bundle', () => {
     it('does not record hires "experimental-range" mappings for sources without a filename', () => {
       const b = new Bundle({ separator: '' })
 
-      b.addSource({ content: new MagicString('/*x*/') })
+      b.addSource({
+        content: new MagicString('/*x*/'),
+      })
       b.addSource(new MagicString('aaa', { filename: 'a.js' }))
       assert.equal(b.toString(), '/*x*/aaa')
 
@@ -440,7 +491,9 @@ describe('bundle', () => {
           [7, 0, 0, 2],
         ],
       ])
-      assert.deepEqual(decoded.rangeMappings, [[0]])
+      assert.deepEqual(decoded.rangeMappings, [
+        [0],
+      ])
 
       const map = b.generateMap({ hires: 'experimental-range' })
       assert.equal(map.mappings, 'KAAA,EAAE')
@@ -462,7 +515,12 @@ describe('bundle', () => {
     })
 
     it('generates the same mappings as encoding the decoded map, for every hires mode', () => {
-      const hiresModes = [false, true, 'boundary', 'experimental-range'] as const
+      const hiresModes = [
+        false,
+        true,
+        'boundary',
+        'experimental-range',
+      ] as const
 
       for (const hires of hiresModes) {
         const b = new Bundle({ intro: '/* bundle */\n' })
@@ -473,7 +531,9 @@ describe('bundle', () => {
         two.addSourcemapLocation(20)
         b.addSource(one)
         b.addSource(two)
-        b.addSource({ content: new MagicString('/* no filename */') })
+        b.addSource({
+          content: new MagicString('/* no filename */'),
+        })
 
         const map = b.generateMap({ hires })
         const decoded = b.generateDecodedMap({ hires })
@@ -578,7 +638,10 @@ describe('bundle', () => {
     it('should use a source\'s own separator', () => {
       const b = new Bundle({ separator: '\n' })
 
-      b.addSource({ filename: 'a.js', content: new MagicString('AAA') })
+      b.addSource({
+        filename: 'a.js',
+        content: new MagicString('AAA'),
+      })
       b.addSource({
         filename: 'b.js',
         content: new MagicString('BBB'),
@@ -599,9 +662,15 @@ describe('bundle', () => {
     it('should stay aligned after append', () => {
       const b = new Bundle()
 
-      b.addSource({ filename: 'a.js', content: new MagicString('AAA') })
+      b.addSource({
+        filename: 'a.js',
+        content: new MagicString('AAA'),
+      })
       b.append('XXX')
-      b.addSource({ filename: 'b.js', content: new MagicString('BBB') })
+      b.addSource({
+        filename: 'b.js',
+        content: new MagicString('BBB'),
+      })
 
       assert.equal(b.toString(), 'AAAXXX\nBBB')
 
@@ -634,7 +703,26 @@ describe('bundle', () => {
         ].join('\n'),
       )
 
-      const sourcemapLocations = [21, 23, 38, 42, 50, 51, 54, 59, 66, 67, 70, 72, 74, 76, 77, 81, 84, 85]
+      const sourcemapLocations = [
+        21,
+        23,
+        38,
+        42,
+        50,
+        51,
+        54,
+        59,
+        66,
+        67,
+        70,
+        72,
+        74,
+        76,
+        77,
+        81,
+        84,
+        85,
+      ]
       sourcemapLocations.forEach((pos) => {
         s.addSourcemapLocation(pos)
       })

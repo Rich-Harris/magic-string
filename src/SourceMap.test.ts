@@ -11,7 +11,9 @@ describe('magicString.SourceMap', () => {
         sources: ['foo.js'],
         sourcesContent: ['42'],
         names: [],
-        mappings: [[0, 0]] as unknown as SourceMapSegment[][],
+        mappings: [
+          [0, 0],
+        ] as unknown as SourceMapSegment[][],
         x_google_ignoreList: [0],
       })
 
@@ -26,7 +28,9 @@ describe('magicString.SourceMap', () => {
         sources: ['foo.js'],
         sourcesContent: ['42'],
         names: [],
-        mappings: [[0, 0]] as unknown as SourceMapSegment[][],
+        mappings: [
+          [0, 0],
+        ] as unknown as SourceMapSegment[][],
         x_google_ignoreList: [0],
       })
 

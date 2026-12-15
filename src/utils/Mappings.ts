@@ -38,9 +38,13 @@ function locateInto(lineOffsets: number[], index: number, out: SourceLocation): 
 }
 
 function lineContentEnd(original: string, nextLineStart: number, end: number): number {
-  const terminatorWidth = original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR ? 2 : 1
+  const terminatorWidth = original.charCodeAt(nextLineStart - 1) === LF && original.charCodeAt(nextLineStart - 2) === CR
+    ? 2
+    : 1
   const lineEnd = nextLineStart - terminatorWidth
-  return lineEnd < end ? lineEnd : end
+  return lineEnd < end
+    ? lineEnd
+    : end
 }
 
 export class Mappings {
@@ -68,7 +72,9 @@ export class Mappings {
     this.rawRangeMappingsIndices = []
     // only the experimental-range mode produces range mappings; the other modes
     // must not pay for a per-line array nor advertise an empty `rangeMappings`
-    this.rawRangeMappings = hires === 'experimental-range' ? [this.rawRangeMappingsIndices] : undefined
+    this.rawRangeMappings = hires === 'experimental-range'
+      ? [this.rawRangeMappingsIndices]
+      : undefined
     this.encoder = encoder
     this.lineSegmentCount = 0
     this.afterCR = false
@@ -91,10 +97,21 @@ export class Mappings {
       encoder.writeSegment(genColumn, sourceIndex, sourceLine, sourceColumn, nameIndex)
     }
     else if (nameIndex >= 0) {
-      this.rawSegments.push([genColumn, sourceIndex, sourceLine, sourceColumn, nameIndex])
+      this.rawSegments.push([
+        genColumn,
+        sourceIndex,
+        sourceLine,
+        sourceColumn,
+        nameIndex,
+      ])
     }
     else {
-      this.rawSegments.push([genColumn, sourceIndex, sourceLine, sourceColumn])
+      this.rawSegments.push([
+        genColumn,
+        sourceIndex,
+        sourceLine,
+        sourceColumn,
+      ])
     }
     this.lineSegmentCount += 1
   }
@@ -136,7 +153,9 @@ export class Mappings {
         this.advance(chunk.content)
       }
       else if (chunk.edited) {
-        const name = chunk.storeName ? nameIndex.get(original.slice(chunk.start, chunk.replacesUntil)) : undefined
+        const name = chunk.storeName
+          ? nameIndex.get(original.slice(chunk.start, chunk.replacesUntil))
+          : undefined
         this.addEdit(sourceIndex, chunk.content, locateInto(lineOffsets, chunk.start, loc), name ?? -1)
       }
       else {
@@ -155,7 +174,9 @@ export class Mappings {
     if (!content.length)
       return
 
-    let lineStart = this.completesCRLF(content.charCodeAt(0)) ? 1 : 0
+    let lineStart = this.completesCRLF(content.charCodeAt(0))
+      ? 1
+      : 0
     LINE_TERMINATOR.lastIndex = lineStart
     // add a segment for each line in the content, except the empty one after a
     // trailing line terminator, else code afterwards would fill one line too many
@@ -199,8 +220,12 @@ export class Mappings {
       const bitsLength = bits ? bits.length : 0
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
-        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
+        const nextLineStart = hasNextLine
+          ? lineOffsets[loc.line + 1]
+          : end
+        const newline = hasNextLine
+          ? lineContentEnd(original, nextLineStart, end)
+          : end
         if (newline > i) {
           this.emitSegment(this.generatedCodeColumn, sourceIndex, loc.line, loc.column, -1)
           if (bits !== null && bitsLength > 0) {
@@ -236,8 +261,12 @@ export class Mappings {
     else if (this.hires === true) {
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
-        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
+        const nextLineStart = hasNextLine
+          ? lineOffsets[loc.line + 1]
+          : end
+        const newline = hasNextLine
+          ? lineContentEnd(original, nextLineStart, end)
+          : end
         if (newline > i) {
           const len = newline - i
           if (encoder !== null) {
@@ -251,7 +280,12 @@ export class Mappings {
             const srcLine = loc.line
             const srcCol = loc.column
             for (let k = 0; k < len; k++) {
-              rawSegments.push([genCol + k, sourceIndex, srcLine, srcCol + k])
+              rawSegments.push([
+                genCol + k,
+                sourceIndex,
+                srcLine,
+                srcCol + k,
+              ])
             }
           }
           this.lineSegmentCount += len
@@ -269,8 +303,12 @@ export class Mappings {
     else if (this.hires === 'boundary') {
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
-        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
+        const nextLineStart = hasNextLine
+          ? lineOffsets[loc.line + 1]
+          : end
+        const newline = hasNextLine
+          ? lineContentEnd(original, nextLineStart, end)
+          : end
         let charInHiresBoundary = false
         let genCol = this.generatedCodeColumn
         let srcCol = loc.column
@@ -331,8 +369,12 @@ export class Mappings {
       let rangeStarted = false
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineCount
-        const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
-        const newline = hasNextLine ? lineContentEnd(original, nextLineStart, end) : end
+        const nextLineStart = hasNextLine
+          ? lineOffsets[loc.line + 1]
+          : end
+        const newline = hasNextLine
+          ? lineContentEnd(original, nextLineStart, end)
+          : end
         if (newline > i) {
           if (!rangeStarted && i + 1 < end) {
             this.rawRangeMappingsIndices.push(this.lineSegmentCount)
@@ -368,7 +410,9 @@ export class Mappings {
     if (!str)
       return
 
-    let lineStart = this.completesCRLF(str.charCodeAt(0)) ? 1 : 0
+    let lineStart = this.completesCRLF(str.charCodeAt(0))
+      ? 1
+      : 0
     LINE_TERMINATOR.lastIndex = lineStart
     while (LINE_TERMINATOR.test(str)) {
       this.nextLine()

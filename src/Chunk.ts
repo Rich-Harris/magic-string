@@ -49,7 +49,9 @@ export class Chunk {
   }
 
   get original(): string {
-    return this._source !== null ? this._source.slice(this.start, this.end) : this._original
+    return this._source !== null
+      ? this._source.slice(this.start, this.end)
+      : this._original
   }
 
   get content(): string {
@@ -64,7 +66,9 @@ export class Chunk {
 
   /** @internal */
   get contentLength(): number {
-    return this.edited || this._source === null ? this._content.length : this.end - this.start
+    return this.edited || this._source === null
+      ? this._content.length
+      : this.end - this.start
   }
 
   appendLeft(content: string): void {
@@ -76,7 +80,9 @@ export class Chunk {
   }
 
   clone(sourceOverride?: string): Chunk {
-    const source = sourceOverride !== undefined ? sourceOverride : this._source
+    const source = sourceOverride !== undefined
+      ? sourceOverride
+      : this._source
     const chunk = source !== null
       ? new Chunk(this.start, this.end, '', source)
       : new Chunk(this.start, this.end, this._original)
@@ -133,7 +139,9 @@ export class Chunk {
     this.replacesUntil = -1
     this.replacedFrom = -1
     if (this.edited) {
-      this._content = this._source === null ? this._original : ''
+      this._content = this._source === null
+        ? this._original
+        : ''
       this.storeName = false
       this.edited = false
     }

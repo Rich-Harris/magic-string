@@ -156,7 +156,9 @@ export class ChunkIndex {
     // Immediate next leaf (forward leaf-boundary crossing)
     const nextLeaf = leaf.next
     if (nextLeaf !== null && index >= nextLeaf.keys[0] && index < nextLeaf.vals[nextLeaf.vals.length - 1].end) {
-      const pos = index < nextLeaf.vals[0].end ? 0 : searchLeaf(nextLeaf.keys, nextLeaf.keys.length, index)
+      const pos = index < nextLeaf.vals[0].end
+        ? 0
+        : searchLeaf(nextLeaf.keys, nextLeaf.keys.length, index)
       this.lastLeaf = nextLeaf
       this.lastIdx = pos
       return nextLeaf.vals[pos]
@@ -165,7 +167,9 @@ export class ChunkIndex {
     const prevLeaf = leaf.prev
     if (prevLeaf !== null && index >= prevLeaf.keys[0] && index < prevLeaf.vals[prevLeaf.vals.length - 1].end) {
       const last = prevLeaf.keys.length - 1
-      const pos = index >= prevLeaf.keys[last] ? last : searchLeaf(prevLeaf.keys, prevLeaf.keys.length, index)
+      const pos = index >= prevLeaf.keys[last]
+        ? last
+        : searchLeaf(prevLeaf.keys, prevLeaf.keys.length, index)
       this.lastLeaf = prevLeaf
       this.lastIdx = pos
       return prevLeaf.vals[pos]
@@ -195,20 +199,30 @@ export class ChunkIndex {
   }
 
   getByStart(index: number): Chunk | undefined {
-    if (this.originalLength === 0)
-      return index === 0 ? this.lastLeaf.vals[0] : undefined
+    if (this.originalLength === 0) {
+      return index === 0
+        ? this.lastLeaf.vals[0]
+        : undefined
+    }
     const chunk = this.findContaining(index)
-    return chunk !== undefined && chunk.start === index ? chunk : undefined
+    return chunk !== undefined && chunk.start === index
+      ? chunk
+      : undefined
   }
 
   getByEnd(index: number): Chunk | undefined {
-    if (this.originalLength === 0)
-      return index === 0 ? this.lastLeaf.vals[0] : undefined
+    if (this.originalLength === 0) {
+      return index === 0
+        ? this.lastLeaf.vals[0]
+        : undefined
+    }
     if (index <= 0 || index > this.originalLength)
       return undefined
     // 0 <= index - 1 < originalLength, so findContaining always returns a chunk
     const chunk = this.findContaining(index - 1)!
-    return chunk.end === index ? chunk : undefined
+    return chunk.end === index
+      ? chunk
+      : undefined
   }
 
   /**

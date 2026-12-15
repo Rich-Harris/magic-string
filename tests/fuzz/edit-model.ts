@@ -95,7 +95,9 @@ export class EditModel {
     }
     this.empty(start, end)
     this.text[start] = content
-    this.holderEnd[start] = content === '' ? -1 : firstEnd
+    this.holderEnd[start] = content === ''
+      ? -1
+      : firstEnd
     if (options?.overwrite)
       this.clearEdgeInserts(start, end)
   }

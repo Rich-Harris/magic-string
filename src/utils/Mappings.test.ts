@@ -24,7 +24,11 @@ describe('mappings', () => {
       const mappings = new Mappings(false)
       mappings.addEdit(0, 'xyz', loc(2, 4), -1)
 
-      assert.deepEqual(mappings.raw, [[[0, 0, 2, 4]]])
+      assert.deepEqual(mappings.raw, [
+        [
+          [0, 0, 2, 4],
+        ],
+      ])
       assert.equal(mappings.generatedCodeColumn, 3)
     })
 
@@ -32,7 +36,11 @@ describe('mappings', () => {
       const mappings = new Mappings(false)
       mappings.addEdit(0, 'xyz', loc(0, 0), 5)
 
-      assert.deepEqual(mappings.raw, [[[0, 0, 0, 0, 5]]])
+      assert.deepEqual(mappings.raw, [
+        [
+          [0, 0, 0, 0, 5],
+        ],
+      ])
     })
 
     it('does nothing for empty content', () => {
@@ -47,8 +55,12 @@ describe('mappings', () => {
       mappings.addEdit(0, 'ab\ncd', loc(0, 0), -1)
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0]],
-        [[0, 0, 0, 0]],
+        [
+          [0, 0, 0, 0],
+        ],
+        [
+          [0, 0, 0, 0],
+        ],
       ])
       assert.equal(mappings.generatedCodeLine, 1)
       assert.equal(mappings.generatedCodeColumn, 2)
@@ -59,7 +71,9 @@ describe('mappings', () => {
       mappings.addEdit(0, 'ab\n', loc(0, 0), -1)
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0]],
+        [
+          [0, 0, 0, 0],
+        ],
         [],
       ])
       assert.equal(mappings.generatedCodeLine, 1)
@@ -72,7 +86,9 @@ describe('mappings', () => {
       mappings.addEdit(0, '\n', loc(0, 3), -1)
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0]],
+        [
+          [0, 0, 0, 0],
+        ],
         [],
       ])
       assert.equal(mappings.generatedCodeLine, 1)
@@ -139,8 +155,12 @@ describe('mappings', () => {
       mappings.addUneditedChunk(0, chunk, original, getLineOffsets(original), location, new BitSet())
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0]],
-        [[0, 0, 1, 0]],
+        [
+          [0, 0, 0, 0],
+        ],
+        [
+          [0, 0, 1, 0],
+        ],
       ])
       assert.deepEqual(location, { line: 1, column: 2 })
     })
@@ -155,7 +175,10 @@ describe('mappings', () => {
       mappings.addUneditedChunk(0, chunk, original, getLineOffsets(original), loc(0, 0), locations)
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0], [2, 0, 0, 2]],
+        [
+          [0, 0, 0, 0],
+          [2, 0, 0, 2],
+        ],
       ])
     })
 
@@ -167,8 +190,14 @@ describe('mappings', () => {
       mappings.addUneditedChunk(0, chunk, original, getLineOffsets(original), loc(0, 0), new BitSet())
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0], [1, 0, 0, 1]],
-        [[0, 0, 1, 0], [1, 0, 1, 1]],
+        [
+          [0, 0, 0, 0],
+          [1, 0, 0, 1],
+        ],
+        [
+          [0, 0, 1, 0],
+          [1, 0, 1, 1],
+        ],
       ])
     })
 
@@ -180,7 +209,11 @@ describe('mappings', () => {
       mappings.addUneditedChunk(0, chunk, original, getLineOffsets(original), loc(0, 0), new BitSet())
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0], [2, 0, 0, 2], [3, 0, 0, 3]],
+        [
+          [0, 0, 0, 0],
+          [2, 0, 0, 2],
+          [3, 0, 0, 3],
+        ],
       ])
     })
 
@@ -192,7 +225,10 @@ describe('mappings', () => {
       mappings.addUneditedChunk(0, chunk, original, getLineOffsets(original), loc(0, 0), new BitSet())
 
       assert.deepEqual(mappings.raw, [
-        [[0, 0, 0, 0], [3, 0, 0, 3]],
+        [
+          [0, 0, 0, 0],
+          [3, 0, 0, 3],
+        ],
       ])
       assert.deepEqual(mappings.rawRangeMappingsIndices, [0])
     })
@@ -233,7 +269,12 @@ describe('mappings', () => {
         '\n\nbb',
         'word_1 + word2! foo\r\nbar baz',
       ]
-      const modes = [false, true, 'boundary', 'experimental-range'] as const
+      const modes = [
+        false,
+        true,
+        'boundary',
+        'experimental-range',
+      ] as const
       for (const original of samples) {
         const offsets = getLineOffsets(original)
         const locations = new BitSet()

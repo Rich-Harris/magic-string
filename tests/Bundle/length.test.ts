@@ -28,7 +28,10 @@ describe('bundle', () => {
       const b = new Bundle({ separator: '\n\n' })
 
       b.addSource(new MagicString('a'))
-      b.addSource({ content: new MagicString('b'), separator: '; ' })
+      b.addSource({
+        content: new MagicString('b'),
+        separator: '; ',
+      })
 
       assert.equal(b.length(), b.toString().length)
     })

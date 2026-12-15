@@ -91,7 +91,9 @@ describe('bundle', () => {
 
     it('does not mutate the description object it is given', () => {
       const b = new Bundle({ separator: ';' })
-      const description = { content: new MagicString('x', { filename: 'x.js' }) }
+      const description = {
+        content: new MagicString('x', { filename: 'x.js' }),
+      }
 
       b.addSource(description)
 
@@ -99,7 +101,9 @@ describe('bundle', () => {
     })
 
     it('does not share state between bundles given the same description', () => {
-      const description = { content: new MagicString('x') }
+      const description = {
+        content: new MagicString('x'),
+      }
       const b1 = new Bundle({ separator: ';' })
       const b2 = new Bundle({ separator: '\n' })
 
@@ -117,7 +121,9 @@ describe('bundle', () => {
 
       const map = b.generateDecodedMap()
       assert.deepEqual(map.sources, ['__proto__'])
-      assert.deepEqual(map.mappings[1], [[0, 0, 0, 0]])
+      assert.deepEqual(map.mappings[1], [
+        [0, 0, 0, 0],
+      ])
     })
   })
 })

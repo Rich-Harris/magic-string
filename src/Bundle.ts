@@ -74,7 +74,9 @@ export class Bundle {
 
   constructor(options: BundleOptions = {}) {
     this.intro = options.intro || ''
-    this.separator = options.separator !== undefined ? options.separator : '\n'
+    this.separator = options.separator !== undefined
+      ? options.separator
+      : '\n'
     this.sources = []
     this.uniqueSources = []
     this.uniqueSourceIndexByFilename = new Map()
@@ -106,8 +108,12 @@ export class Bundle {
     const content = source.content
     const record: BundleSource = {
       content,
-      filename: hasOwnProp.call(source, 'filename') ? source.filename : content.filename,
-      ignoreList: hasOwnProp.call(source, 'ignoreList') ? source.ignoreList : content.ignoreList,
+      filename: hasOwnProp.call(source, 'filename')
+        ? source.filename
+        : content.filename,
+      ignoreList: hasOwnProp.call(source, 'ignoreList')
+        ? source.ignoreList
+        : content.ignoreList,
       indentExclusionRanges: hasOwnProp.call(source, 'indentExclusionRanges')
         ? source.indentExclusionRanges
         : content.indentExclusionRanges,
@@ -190,7 +196,9 @@ export class Bundle {
 
     for (const [i, source] of this.sources.entries()) {
       const magicString = source.content
-      const separator = i > 0 ? source.separator : ''
+      const separator = i > 0
+        ? source.separator
+        : ''
 
       // A source with no original contributes only inserted text (its intro, any
       // appends, its outro), which has no place in the combined coordinate space,
@@ -324,8 +332,12 @@ export class Bundle {
         sourceNames.forEach(name => storedNames!.add(name))
       }
     }
-    const names = storedNames ? [...storedNames] : []
-    const nameIndex = names.length > 0 ? new Map(names.map((name, i) => [name, i])) : EMPTY_NAME_INDEX
+    const names = storedNames
+      ? [...storedNames]
+      : []
+    const nameIndex = names.length > 0
+      ? new Map(names.map((name, i) => [name, i]))
+      : EMPTY_NAME_INDEX
 
     if (this.intro) {
       mappings.advance(this.intro)
@@ -338,7 +350,9 @@ export class Bundle {
       }
 
       // addSource() registers every truthy filename in uniqueSourceIndexByFilename
-      const sourceIndex = source.filename ? this.uniqueSourceIndexByFilename.get(source.filename)! : -1
+      const sourceIndex = source.filename
+        ? this.uniqueSourceIndexByFilename.get(source.filename)!
+        : -1
       mappings.addMagicString(source.content, sourceIndex, nameIndex)
 
       if (source.ignoreList && sourceIndex !== -1) {
@@ -349,7 +363,9 @@ export class Bundle {
 
     return {
       names,
-      x_google_ignoreList: ignoreList ? [...ignoreList] : undefined,
+      x_google_ignoreList: ignoreList
+        ? [...ignoreList]
+        : undefined,
     }
   }
 
@@ -360,9 +376,13 @@ export class Bundle {
     x_google_ignoreList: number[] | undefined,
   ): Omit<DecodedSourceMapOrMissingContent, 'mappings' | 'rangeMappings'> {
     return {
-      file: options.file ? options.file.split(/[/\\]/).pop() : undefined,
+      file: options.file
+        ? options.file.split(/[/\\]/).pop()
+        : undefined,
       sources: this.uniqueSources.map((source) => {
-        return options.file ? getRelativePath(options.file, source.filename) : source.filename
+        return options.file
+          ? getRelativePath(options.file, source.filename)
+          : source.filename
       }),
       sourcesContent: this.uniqueSources.map((source) => {
         const includeContent = typeof options.includeContent === 'function'
@@ -391,7 +411,9 @@ export class Bundle {
       indentStringCounts.set(indentStr, (indentStringCounts.get(indentStr) ?? 0) + 1)
     })
 
-    return [...indentStringCounts.entries()].sort(([, a], [, b]) => b - a)[0]?.[0] ?? '\t'
+    return [
+      ...indentStringCounts.entries(),
+    ].sort(([, a], [, b]) => b - a)[0]?.[0] ?? '\t'
   }
 
   /**
@@ -451,7 +473,9 @@ export class Bundle {
   toString(): string {
     const body = this.sources
       .map((source, i) => {
-        const str = (i > 0 ? source.separator : '') + source.content.toString()
+        const str = (i > 0
+          ? source.separator
+          : '') + source.content.toString()
 
         return str
       })
@@ -481,7 +505,9 @@ export class Bundle {
   length(): number {
     return this.sources.reduce((length, source, i) => {
       // mirrors toString(): every source but the first is preceded by a separator
-      return length + (i > 0 ? source.separator.length : 0) + source.content.length() + source.content.intro.length + source.content.outro.length
+      return length + (i > 0
+        ? source.separator.length
+        : 0) + source.content.length() + source.content.intro.length + source.content.outro.length
     }, this.intro.length)
   }
 

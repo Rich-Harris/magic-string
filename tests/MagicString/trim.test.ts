@@ -86,7 +86,10 @@ describe('magicString', () => {
 
       assert.equal(s.toString(), 'xyzb')
       assert.deepEqual(s.generateDecodedMap({ source: 'in.js' }).mappings, [
-        [[0, 0, 0, 0], [3, 0, 0, 1]],
+        [
+          [0, 0, 0, 0],
+          [3, 0, 0, 1],
+        ],
       ])
     })
 

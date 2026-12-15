@@ -7,7 +7,9 @@ describe('bundle', () => {
     it('should append content', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('*') })
+      b.addSource({
+        content: new MagicString('*'),
+      })
 
       b.append('123').append('456')
       assert.equal(b.toString(), '*123456')

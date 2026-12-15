@@ -2,7 +2,9 @@ export class BitSet {
   declare bits: number[]
 
   constructor(arg?: BitSet) {
-    this.bits = arg instanceof BitSet ? arg.bits.slice() : []
+    this.bits = arg instanceof BitSet
+      ? arg.bits.slice()
+      : []
   }
 
   add(n: number): void {

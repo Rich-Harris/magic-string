@@ -38,10 +38,16 @@ export function verifyChunkIndex(index: ChunkIndex): void {
   let total = 0
   for (let i = 0; i < leaves.length; i++) {
     const leaf = leaves[i]
-    if (leaf.prev !== (i > 0 ? leaves[i - 1] : null))
+    if (leaf.prev !== (i > 0
+      ? leaves[i - 1]
+      : null)) {
       throw new Error(`broken leaf prev link at ${i}`)
-    if (leaf.next !== (i + 1 < leaves.length ? leaves[i + 1] : null))
+    }
+    if (leaf.next !== (i + 1 < leaves.length
+      ? leaves[i + 1]
+      : null)) {
       throw new Error(`broken leaf next link at ${i}`)
+    }
     total += leaf.keys.length
   }
   if (total !== index.size)

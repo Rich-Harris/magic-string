@@ -18,7 +18,9 @@ const SMALL_VLQ_MAX = 15
 const smallVlq = /* #__PURE__ */ (() => {
   const table = new Uint8Array(SMALL_VLQ_MAX - SMALL_VLQ_MIN + 1)
   for (let d = SMALL_VLQ_MIN; d <= SMALL_VLQ_MAX; d++) {
-    const num = d < 0 ? (-d << 1) | 1 : d << 1
+    const num = d < 0
+      ? (-d << 1) | 1
+      : d << 1
     table[d - SMALL_VLQ_MIN] = intToChar[num]
   }
   return table
@@ -56,7 +58,9 @@ function writeVlq(buf: Uint8Array, pos: number, num: number): number {
     buf[pos] = smallVlq[num - SMALL_VLQ_MIN]
     return pos + 1
   }
-  num = num < 0 ? (-num << 1) | 1 : num << 1
+  num = num < 0
+    ? (-num << 1) | 1
+    : num << 1
   do {
     let clamped = num & 0b011111
     num >>>= 5
@@ -160,7 +164,9 @@ export class MappingsEncoder {
         this.flush()
         continue
       }
-      let batch = remaining < space ? remaining : space
+      let batch = remaining < space
+        ? remaining
+        : space
       if (batch > CAAC_RUN_MAX)
         batch = CAAC_RUN_MAX
       const bytes = batch * 5
@@ -204,7 +210,9 @@ export class MappingsEncoder {
     const lineCount = lines.length
 
     for (let l = 0; l <= lineCount; l++) {
-      const line = l < lineCount ? lines[l] : trailing
+      const line = l < lineCount
+        ? lines[l]
+        : trailing
       if (line === null)
         break
 
@@ -215,7 +223,9 @@ export class MappingsEncoder {
           segment[1],
           segment[2],
           segment[3],
-          segment.length === 5 ? segment[4] : -1,
+          segment.length === 5
+            ? segment[4]
+            : -1,
         )
       }
 

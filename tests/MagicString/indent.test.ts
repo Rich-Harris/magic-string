@@ -67,24 +67,34 @@ describe('magicString', () => {
     it('should prevent excluded characters from being indented', () => {
       const s = new MagicString('abc\ndef\nghi\njkl')
 
-      s.indent('  ', { exclude: [7, 15] })
+      s.indent('  ', {
+        exclude: [7, 15],
+      })
       assert.equal(s.toString(), '  abc\n  def\nghi\njkl')
 
-      s.indent('>>', { exclude: [7, 15] })
+      s.indent('>>', {
+        exclude: [7, 15],
+      })
       assert.equal(s.toString(), '>>  abc\n>>  def\nghi\njkl')
     })
 
     it('should accept an options object as the only argument', () => {
       const s = new MagicString('abc\ndef\nghi\njkl')
 
-      s.indent({ exclude: [7, 15] })
+      s.indent({
+        exclude: [7, 15],
+      })
       assert.equal(s.toString(), '\tabc\n\tdef\nghi\njkl')
     })
 
     it('should accept an array of exclusion ranges', () => {
       const s = new MagicString('abc\ndef\nghi\njkl')
 
-      s.indent('  ', { exclude: [[7, 15]] })
+      s.indent('  ', {
+        exclude: [
+          [7, 15],
+        ],
+      })
       assert.equal(s.toString(), '  abc\n  def\nghi\njkl')
     })
 
@@ -92,7 +102,9 @@ describe('magicString', () => {
       const s = new MagicString('abc\ndef')
       s.appendRight(4, '>>')
 
-      s.indent('  ', { exclude: [4, 7] })
+      s.indent('  ', {
+        exclude: [4, 7],
+      })
       assert.equal(s.toString(), '  abc\n>>def')
     })
 
@@ -101,7 +113,11 @@ describe('magicString', () => {
       s.overwrite(4, 7, 'X\nY')
       s.move(4, 7, 0)
 
-      s.indent('  ', { exclude: [[4, 7]] })
+      s.indent('  ', {
+        exclude: [
+          [4, 7],
+        ],
+      })
       assert.equal(s.toString(), 'X\nYabc\n')
     })
 
@@ -109,7 +125,9 @@ describe('magicString', () => {
       const s = new MagicString('abc\ndef\nghi')
       s.overwrite(4, 7, 'XXX')
 
-      s.indent('  ', { exclude: [4, 7] })
+      s.indent('  ', {
+        exclude: [4, 7],
+      })
       assert.equal(s.toString(), '  abc\nXXX\n  ghi')
     })
 
@@ -253,7 +271,9 @@ describe('magicString', () => {
         generated
           .toString()
           .split('\n')
-          .map(line => (line === '' ? line : `  ${line}`))
+          .map(line => (line === ''
+            ? line
+            : `  ${line}`))
           .join('\n'),
       )
     })
@@ -278,7 +298,9 @@ describe('magicString', () => {
       const s = new MagicString('abcdef')
 
       s.remove(0, 3)
-      s.indent('>', { exclude: [0, 3] })
+      s.indent('>', {
+        exclude: [0, 3],
+      })
       assert.equal(s.toString(), '>def')
     })
 

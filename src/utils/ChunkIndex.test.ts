@@ -120,8 +120,12 @@ describe('chunkIndex', () => {
 
     // Ordered list
     for (let i = 0; i < chunks.length; i++) {
-      chunks[i].previous = i > 0 ? chunks[i - 1] : null
-      chunks[i].next = i + 1 < chunks.length ? chunks[i + 1] : null
+      chunks[i].previous = i > 0
+        ? chunks[i - 1]
+        : null
+      chunks[i].next = i + 1 < chunks.length
+        ? chunks[i + 1]
+        : null
     }
     const ordered = ChunkIndex.fromChunks(chunks[0], len, true)
     assert.equal(ordered.size, chunks.length)
@@ -134,8 +138,12 @@ describe('chunkIndex', () => {
     // Reversed (moved) list
     const reversedChunks = [...chunks].reverse()
     for (let i = 0; i < reversedChunks.length; i++) {
-      reversedChunks[i].previous = i > 0 ? reversedChunks[i - 1] : null
-      reversedChunks[i].next = i + 1 < reversedChunks.length ? reversedChunks[i + 1] : null
+      reversedChunks[i].previous = i > 0
+        ? reversedChunks[i - 1]
+        : null
+      reversedChunks[i].next = i + 1 < reversedChunks.length
+        ? reversedChunks[i + 1]
+        : null
     }
     const moved = ChunkIndex.fromChunks(reversedChunks[0], len, false)
     assert.equal(moved.size, chunks.length)

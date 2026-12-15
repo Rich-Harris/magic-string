@@ -34,7 +34,10 @@ describe('bundle', () => {
     it('should clone the ignore-list hint', () => {
       const b = new Bundle() as BundleInternals
 
-      b.addSource({ content: new MagicString('foo', { filename: 'foo.js' }), ignoreList: true })
+      b.addSource({
+        content: new MagicString('foo', { filename: 'foo.js' }),
+        ignoreList: true,
+      })
 
       const clone = b.clone() as BundleInternals
 

@@ -112,7 +112,9 @@ function expandReplacement(
     }
     else if (char >= '0' && char <= '9') {
       const second = replacement[dollar + 2]
-      const double = second >= '0' && second <= '9' ? Number(char + second) : Number.NaN
+      const double = second >= '0' && second <= '9'
+        ? Number(char + second)
+        : Number.NaN
       const single = Number(char)
 
       // `$nn` only wins over `$n` when it names a group that exists, so `$12`
@@ -148,7 +150,9 @@ function advanceRegexIndex(str: string, index: number, unicode: boolean): number
   if (first < 0xD800 || first > 0xDBFF)
     return index + 1
   const second = str.charCodeAt(index + 1)
-  return second >= 0xDC00 && second <= 0xDFFF ? index + 2 : index + 1
+  return second >= 0xDC00 && second <= 0xDFFF
+    ? index + 2
+    : index + 1
 }
 
 export class MagicString {
@@ -408,13 +412,21 @@ export class MagicString {
   /** @internal */
   _mapProperties(options: SourceMapOptions, names: string[]): Omit<DecodedSourceMap, 'mappings' | 'rangeMappings'> {
     return {
-      file: options.file ? options.file.split(/[/\\]/).pop() : undefined,
+      file: options.file
+        ? options.file.split(/[/\\]/).pop()
+        : undefined,
       sources: [
-        options.source ? getRelativePath(options.file || '', options.source) : options.file || '',
+        options.source
+          ? getRelativePath(options.file || '', options.source)
+          : options.file || '',
       ],
-      sourcesContent: options.includeContent ? [this.original] : undefined,
+      sourcesContent: options.includeContent
+        ? [this.original]
+        : undefined,
       names,
-      x_google_ignoreList: this.ignoreList ? [0] : undefined,
+      x_google_ignoreList: this.ignoreList
+        ? [0]
+        : undefined,
     }
   }
 
@@ -497,13 +509,17 @@ export class MagicString {
       // without a line break only the first character can start a line, so
       // skip the regexp replace and its callback for the common single-line piece
       if (!LINE_BREAK.test(str)) {
-        const indented = shouldIndentNextCharacter ? resolvedIndentStr + str : str
+        const indented = shouldIndentNextCharacter
+          ? resolvedIndentStr + str
+          : str
         shouldIndentNextCharacter = false
         return indented
       }
 
       const indented = str.replace(INDENT_PATTERN, (match: string, offset: number) =>
-        offset > 0 || shouldIndentNextCharacter ? `${resolvedIndentStr}${match}` : match)
+        offset > 0 || shouldIndentNextCharacter
+          ? `${resolvedIndentStr}${match}`
+          : match)
 
       shouldIndentNextCharacter = str[str.length - 1] === '\n'
 
@@ -787,8 +803,12 @@ export class MagicString {
       }
       return this._update(start, end, content, true, true)
     }
-    const storeName = typeof options === 'object' && options ? Boolean(options.storeName) : false
-    const overwrite = typeof options === 'object' && options ? !options.contentOnly : true
+    const storeName = typeof options === 'object' && options
+      ? Boolean(options.storeName)
+      : false
+    const overwrite = typeof options === 'object' && options
+      ? !options.contentOnly
+      : true
     return this._update(start, end, content, storeName, overwrite)
   }
 
@@ -990,7 +1010,9 @@ export class MagicString {
       chunk.replacedFrom = -1
       this._hasRemoved = true
 
-      chunk = end > chunk.end ? chunkIndex.getByStart(chunk.end) : undefined
+      chunk = end > chunk.end
+        ? chunkIndex.getByStart(chunk.end)
+        : undefined
     }
 
     return this
@@ -1022,7 +1044,9 @@ export class MagicString {
     while (chunk) {
       chunk.reset()
 
-      chunk = end > chunk.end ? chunkIndex.getByStart(chunk.end) : undefined
+      chunk = end > chunk.end
+        ? chunkIndex.getByStart(chunk.end)
+        : undefined
     }
 
     return this
@@ -1160,14 +1184,18 @@ export class MagicString {
         throw new MagicStringError(`cannot use edited character ${end} as slice end anchor`)
       }
 
-      const sliceStart = startChunk === chunk ? start - chunk.start : 0
+      const sliceStart = startChunk === chunk
+        ? start - chunk.start
+        : 0
       if (!chunk.edited && chunk._source !== null) {
         const sliceEnd = containsEnd ? end : chunk.end
         result += chunk._source.slice(chunk.start + sliceStart, sliceEnd)
       }
       else {
         const content = chunk.content
-        const sliceEnd = containsEnd ? content.length + end - chunk.end : content.length
+        const sliceEnd = containsEnd
+          ? content.length + end - chunk.end
+          : content.length
         result += content.slice(sliceStart, sliceEnd)
       }
 
@@ -1226,8 +1254,11 @@ export class MagicString {
    * @internal
    */
   _chunkAt(index: number): Chunk | undefined {
-    if (this.original.length === 0)
-      return index === 0 ? this.firstChunk! : undefined
+    if (this.original.length === 0) {
+      return index === 0
+        ? this.firstChunk!
+        : undefined
+    }
     return this.chunkIndex!.findContaining(index)
   }
 

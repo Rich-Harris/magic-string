@@ -7,8 +7,12 @@ describe('bundle', () => {
     it('should indent a bundle', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('abcdef') })
-      b.addSource({ content: new MagicString('ghijkl') })
+      b.addSource({
+        content: new MagicString('abcdef'),
+      })
+      b.addSource({
+        content: new MagicString('ghijkl'),
+      })
 
       b.indent().prepend('>>>\n').append('\n<<<')
       assert.equal(b.toString(), '>>>\n\tabcdef\n\tghijkl\n<<<')
@@ -17,9 +21,15 @@ describe('bundle', () => {
     it('should ignore non-indented sources when guessing indentation', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('abcdef') })
-      b.addSource({ content: new MagicString('ghijkl') })
-      b.addSource({ content: new MagicString('  mnopqr') })
+      b.addSource({
+        content: new MagicString('abcdef'),
+      })
+      b.addSource({
+        content: new MagicString('ghijkl'),
+      })
+      b.addSource({
+        content: new MagicString('  mnopqr'),
+      })
 
       b.indent()
       assert.equal(b.toString(), '  abcdef\n  ghijkl\n    mnopqr')
@@ -28,9 +38,15 @@ describe('bundle', () => {
     it('should guess the most common indentation', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('    abc') })
-      b.addSource({ content: new MagicString('    def') })
-      b.addSource({ content: new MagicString('  ghi') })
+      b.addSource({
+        content: new MagicString('    abc'),
+      })
+      b.addSource({
+        content: new MagicString('    def'),
+      })
+      b.addSource({
+        content: new MagicString('  ghi'),
+      })
 
       assert.equal(b.getIndentString(), '    ')
     })
@@ -38,9 +54,15 @@ describe('bundle', () => {
     it('should not let a single source outvote the rest', () => {
       const b = new Bundle()
 
-      b.addSource({ content: new MagicString('  abc') })
-      b.addSource({ content: new MagicString('  def') })
-      b.addSource({ content: new MagicString('      ghi') })
+      b.addSource({
+        content: new MagicString('  abc'),
+      })
+      b.addSource({
+        content: new MagicString('  def'),
+      })
+      b.addSource({
+        content: new MagicString('      ghi'),
+      })
 
       assert.equal(b.getIndentString(), '  ')
     })
@@ -149,14 +171,20 @@ describe('bundle', () => {
     it('does not indent the source after an empty one whose separator continues the line', () => {
       const b = new Bundle({ separator: '' })
       b.addSource(new MagicString('a\n'))
-      b.addSource({ separator: ';', content: new MagicString('') })
+      b.addSource({
+        separator: ';',
+        content: new MagicString(''),
+      })
       b.addSource(new MagicString('b\nc'))
       assert.equal(b.indent('>').toString(), '>a\n;b\n>c')
 
       // a separator that ends a line still starts the next one
       const c = new Bundle({ separator: '' })
       c.addSource(new MagicString('a'))
-      c.addSource({ separator: ';\n', content: new MagicString('') })
+      c.addSource({
+        separator: ';\n',
+        content: new MagicString(''),
+      })
       c.addSource(new MagicString('b'))
       assert.equal(c.indent('>').toString(), '>a;\n>b')
     })
@@ -164,12 +192,18 @@ describe('bundle', () => {
     it('does not indent a source after a separator that continues the line', () => {
       const b = new Bundle({ separator: '' })
       b.addSource(new MagicString('a\n'))
-      b.addSource({ separator: ';', content: new MagicString('b\nc') })
+      b.addSource({
+        separator: ';',
+        content: new MagicString('b\nc'),
+      })
       assert.equal(b.indent('>').toString(), '>a\n;b\n>c')
 
       const c = new Bundle({ separator: '' })
       c.addSource(new MagicString(''))
-      c.addSource({ separator: ';', content: new MagicString('a') })
+      c.addSource({
+        separator: ';',
+        content: new MagicString('a'),
+      })
       assert.equal(c.indent('>').toString(), ';a')
     })
 

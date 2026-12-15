@@ -129,7 +129,12 @@ describe('magicString', () => {
       })
 
       it('agrees with String.prototype.replace and replaceAll across the table', () => {
-        const sources = ['abcabc', 'hello world', 'a1b2c3', 'aaa']
+        const sources = [
+          'abcabc',
+          'hello world',
+          'a1b2c3',
+          'aaa',
+        ]
         const patterns: [string, string][] = [
           ['b', ''],
           ['b', 'g'],
@@ -184,7 +189,19 @@ describe('magicString', () => {
       it('agrees with String.prototype for a string search value', () => {
         const sources = ['abcabc', 'hello world', 'foo bar foo']
         const needles = ['b', 'o', 'foo', 'zzz', '']
-        const replacements = ['X', '$$', '$&', '$`', '$\'', '$1', '$0', '$<n>', '$', '[$&]', '$$&']
+        const replacements = [
+          'X',
+          '$$',
+          '$&',
+          '$`',
+          '$\'',
+          '$1',
+          '$0',
+          '$<n>',
+          '$',
+          '[$&]',
+          '$$&',
+        ]
 
         for (const source of sources) {
           for (const needle of needles) {
@@ -236,7 +253,15 @@ describe('magicString', () => {
       // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/replace#specifying_a_function_as_a_parameter
       function replacer(match: string, p1: string, p2: string, p3: string, offset: number, string: string, groups: Record<string, string> | undefined) {
         // p1 is nondigits, p2 digits, and p3 non-alphanumerics
-        return [match, p1, p2, p3, offset, string, groups].join(' - ')
+        return [
+          match,
+          p1,
+          p2,
+          p3,
+          offset,
+          string,
+          groups,
+        ].join(' - ')
       }
       const code = 'abc12345#$*%'
       const regex = /(\D*)(\d*)(\W*)/
@@ -261,7 +286,9 @@ describe('magicString', () => {
       })
 
       assert.deepEqual(args, native)
-      assert.deepEqual(args, [['b', 1, code]])
+      assert.deepEqual(args, [
+        ['b', 1, code],
+      ])
     })
 
     it('passes the groups object when the pattern has named groups', () => {
@@ -279,7 +306,15 @@ describe('magicString', () => {
       })
 
       assert.deepEqual(args, native)
-      assert.deepEqual(args, [['b', 'b', 1, code, { mid: 'b' }]])
+      assert.deepEqual(args, [
+        [
+          'b',
+          'b',
+          1,
+          code,
+          { mid: 'b' },
+        ],
+      ])
     })
 
     it('should ignore non-changed replacements', () => {
