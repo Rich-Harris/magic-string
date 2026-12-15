@@ -1,4 +1,5 @@
 import { assert, describe, it } from 'vitest'
+import { verifyChunkIndex } from '../../tests/__utils/verifyChunkIndex.ts'
 import { Chunk } from '../Chunk.ts'
 import { ChunkIndex } from './ChunkIndex.ts'
 
@@ -13,7 +14,7 @@ describe('chunkIndex', () => {
     assert.strictEqual(index.getByStart(1), undefined)
     assert.strictEqual(index.getByEnd(1), undefined)
     assert.strictEqual(index.findContaining(0), undefined)
-    index.verify()
+    verifyChunkIndex(index)
   })
 
   it('maintains invariants across multi-level forward splits', () => {
@@ -30,7 +31,7 @@ describe('chunkIndex', () => {
     }
 
     assert.equal(index.size, len)
-    index.verify()
+    verifyChunkIndex(index)
 
     for (let i = 0; i < len; i += 17) {
       const c = index.findContaining(i)
@@ -60,7 +61,7 @@ describe('chunkIndex', () => {
     }
 
     assert.equal(index.size, len)
-    index.verify()
+    verifyChunkIndex(index)
 
     for (let i = len - 1; i >= 0; i -= 13) {
       const c = index.findContaining(i)!
@@ -96,7 +97,7 @@ describe('chunkIndex', () => {
     }
 
     assert.equal(index.size, len)
-    index.verify()
+    verifyChunkIndex(index)
 
     // Query in shuffled order
     for (let k = 0; k < splits.length; k += 11) {
@@ -124,9 +125,11 @@ describe('chunkIndex', () => {
     }
     const ordered = ChunkIndex.fromChunks(chunks[0], len, true)
     assert.equal(ordered.size, chunks.length)
-    ordered.verify()
+    verifyChunkIndex(ordered)
     assert.strictEqual(ordered.getByStart(99), chunks[33])
     assert.strictEqual(ordered.getByEnd(102), chunks[33])
+    assert.strictEqual(ordered.getByStart(100), undefined)
+    assert.strictEqual(ordered.getByEnd(100), undefined)
 
     // Reversed (moved) list
     const reversedChunks = [...chunks].reverse()
@@ -136,7 +139,7 @@ describe('chunkIndex', () => {
     }
     const moved = ChunkIndex.fromChunks(reversedChunks[0], len, false)
     assert.equal(moved.size, chunks.length)
-    moved.verify()
+    verifyChunkIndex(moved)
     for (const c of chunks) {
       assert.strictEqual(moved.getByStart(c.start), c)
       assert.strictEqual(moved.getByEnd(c.end), c)

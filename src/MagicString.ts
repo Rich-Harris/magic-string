@@ -237,49 +237,43 @@ export class MagicString {
     // `JSON.stringify(s) === '{}'`, and a byte-for-byte identical `.d.mts`.
     Object.defineProperties(MagicString.prototype, {
       original: {
-        get(this: MagicString) { return this[STATE]?.original },
+        get(this: MagicString) { return this[STATE].original },
       },
       offset: {
-        get(this: MagicString) { return this[STATE]?.offset },
+        get(this: MagicString) { return this[STATE].offset },
         set(this: MagicString, v: number) { this[STATE].offset = v },
       },
       intro: {
-        get(this: MagicString) { return this[STATE]?.intro },
+        get(this: MagicString) { return this[STATE].intro },
         set(this: MagicString, v: string) { this[STATE].intro = v },
       },
       outro: {
-        get(this: MagicString) { return this[STATE]?.outro },
-        set(this: MagicString, v: string) { this[STATE].outro = v },
+        get(this: MagicString) { return this[STATE].outro },
       },
       filename: {
-        get(this: MagicString) { return this[STATE]?.filename },
-        set(this: MagicString, v: string | undefined) { this[STATE].filename = v },
+        get(this: MagicString) { return this[STATE].filename },
       },
       ignoreList: {
-        get(this: MagicString) { return this[STATE]?.ignoreList },
-        set(this: MagicString, v: boolean | undefined) { this[STATE].ignoreList = v },
+        get(this: MagicString) { return this[STATE].ignoreList },
       },
       indentExclusionRanges: {
-        get(this: MagicString) { return this[STATE]?.indentExclusionRanges },
-        set(this: MagicString, v: MagicStringOptions['indentExclusionRanges']) { this[STATE].indentExclusionRanges = v },
+        get(this: MagicString) { return this[STATE].indentExclusionRanges },
       },
       hasMovedChunks: {
-        get(this: MagicString) { return this[STATE]?.hasMovedChunks },
+        get(this: MagicString) { return this[STATE].hasMovedChunks },
         set(this: MagicString, v: boolean) { this[STATE].hasMovedChunks = v },
       },
       _hasRemoved: {
-        get(this: MagicString) { return this[STATE]?.hasRemoved },
+        get(this: MagicString) { return this[STATE].hasRemoved },
         set(this: MagicString, v: boolean) { this[STATE].hasRemoved = v },
       },
       firstChunk: {
-        get(this: MagicString) { return this[STATE]?.ensureChunks() },
+        get(this: MagicString) { return this[STATE].ensureChunks() },
         set(this: MagicString, v: Chunk) { this[STATE].firstChunk = v },
       },
       lastChunk: {
         get(this: MagicString) {
           const state = this[STATE]
-          if (!state)
-            return undefined
           state.ensureChunks()
           return state.lastChunk!
         },
@@ -288,8 +282,6 @@ export class MagicString {
       chunkIndex: {
         get(this: MagicString) {
           const state = this[STATE]
-          if (!state)
-            return undefined
           state.ensureChunks()
           return state.chunkIndex!
         },
@@ -297,17 +289,13 @@ export class MagicString {
       },
       sourcemapLocations: {
         get(this: MagicString) {
-          const state = this[STATE]
-          return state ? (state.sourcemapLocations ??= new BitSet()) : undefined
+          return (this[STATE].sourcemapLocations ??= new BitSet())
         },
-        set(this: MagicString, v: BitSet) { this[STATE].sourcemapLocations = v },
       },
       storedNames: {
         get(this: MagicString) {
-          const state = this[STATE]
-          return state ? (state.storedNames ??= new Set()) : undefined
+          return (this[STATE].storedNames ??= new Set())
         },
-        set(this: MagicString, v: Set<string>) { this[STATE].storedNames = v },
       },
     })
   }
@@ -1348,10 +1336,9 @@ export class MagicString {
    */
   _chunkAt(index: number): Chunk | undefined {
     const state = this[STATE]
-    const chunkIndex = state.chunkIndex ?? (state.ensureChunks(), state.chunkIndex!)
     if (state.original.length === 0)
       return index === 0 ? state.firstChunk! : undefined
-    return chunkIndex.findContaining(index)
+    return state.chunkIndex!.findContaining(index)
   }
 
   /** @internal */
@@ -1616,7 +1603,7 @@ export class MagicString {
     const state = this[STATE]
     if (!state.hasRemoved)
       return false
-    const chunkIndex = state.chunkIndex ?? (state.ensureChunks(), state.chunkIndex!)
+    const chunkIndex = state.chunkIndex!
     // Chunks tile `original`, so only those overlapping [start, end) matter.
     const atBoundary = chunkIndex.getByStart(start)
     if (atBoundary && start === end) {
@@ -1671,9 +1658,8 @@ export class MagicString {
         // Fast-path 0 and 1 capture groups to avoid `match.slice(1)` + spread.
         const len = match.length
         if (len === 1) {
-          return match.groups === undefined
-            ? replacement(match[0], index, str)
-            : replacement(match[0], index, str, match.groups)
+          // A regexp with named capture groups always has at least one capture group (len >= 2)
+          return replacement(match[0], index, str)
         }
         if (len === 2) {
           return match.groups === undefined

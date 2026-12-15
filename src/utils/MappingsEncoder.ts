@@ -160,9 +160,9 @@ export class MappingsEncoder {
         this.flush()
         continue
       }
-      const batch = remaining < space
-        ? (remaining < CAAC_RUN_MAX ? remaining : CAAC_RUN_MAX)
-        : (space < CAAC_RUN_MAX ? space : CAAC_RUN_MAX)
+      let batch = remaining < space ? remaining : space
+      if (batch > CAAC_RUN_MAX)
+        batch = CAAC_RUN_MAX
       const bytes = batch * 5
       buf.set(caacRun.subarray(0, bytes), this.pos)
       this.pos += bytes

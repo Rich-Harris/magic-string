@@ -96,16 +96,6 @@ export class Chunk {
     return this.start < index && index < this.end
   }
 
-  eachNext(fn: (chunk: Chunk) => void): void {
-    fn(this)
-
-    let chunk = this.next
-    while (chunk) {
-      fn(chunk)
-      chunk = chunk.next
-    }
-  }
-
   eachPrevious(fn: (chunk: Chunk) => void): void {
     fn(this)
 

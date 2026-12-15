@@ -1,18 +1,18 @@
 import type { Chunk } from '../Chunk.ts'
 
-const MAX_LEAF = 64
+export const MAX_LEAF = 64
 const HALF_LEAF = 32
-const MAX_NODE = 64
+export const MAX_NODE = 64
 const HALF_NODE = 32
 
-class BLeaf {
+export class BLeaf {
   readonly isLeaf = true
   keys: number[]
   vals: Chunk[]
   next: BLeaf | null
   prev: BLeaf | null
 
-  constructor(keys: number[] = [], vals: Chunk[] = []) {
+  constructor(keys: number[], vals: Chunk[]) {
     this.keys = keys
     this.vals = vals
     this.next = null
@@ -20,12 +20,12 @@ class BLeaf {
   }
 }
 
-class BNode {
+export class BNode {
   readonly isLeaf = false
   keys: number[]
   children: Array<BLeaf | BNode>
 
-  constructor(keys: number[] = [], children: Array<BLeaf | BNode> = []) {
+  constructor(keys: number[], children: Array<BLeaf | BNode>) {
     this.keys = keys
     this.children = children
   }
@@ -64,7 +64,8 @@ function insertAt<T>(arr: T[], pos: number, value: T): void {
  * O(log_64 K) worst-case) without maintaining two large hash tables.
  */
 export class ChunkIndex {
-  private root: BLeaf | BNode
+  /** @internal */
+  root: BLeaf | BNode
   private lastLeaf: BLeaf
   private lastIdx: number
   private originalLength: number
@@ -121,57 +122,53 @@ export class ChunkIndex {
 
     // O(1) hot path: cached slot and immediate neighbors cover sequential
     // forward, reverse, and strided scans without binary search or tree descent
-    if (idx < len) {
-      const c = vals[idx]
-      if (c.start <= index && index < c.end)
-        return c
-      if (idx + 1 < len) {
-        const c1 = vals[idx + 1]
-        if (c1.start <= index && index < c1.end) {
-          this.lastIdx = idx + 1
-          return c1
-        }
-        if (idx + 2 < len) {
-          const c2 = vals[idx + 2]
-          if (c2.start <= index && index < c2.end) {
-            this.lastIdx = idx + 2
-            return c2
-          }
+    const c = vals[idx]
+    if (c.start <= index && index < c.end)
+      return c
+    if (idx + 1 < len) {
+      const c1 = vals[idx + 1]
+      if (c1.start <= index && index < c1.end) {
+        this.lastIdx = idx + 1
+        return c1
+      }
+      if (idx + 2 < len) {
+        const c2 = vals[idx + 2]
+        if (c2.start <= index && index < c2.end) {
+          this.lastIdx = idx + 2
+          return c2
         }
       }
-      if (idx > 0) {
-        const c0 = vals[idx - 1]
-        if (c0.start <= index && index < c0.end) {
-          this.lastIdx = idx - 1
-          return c0
-        }
+    }
+    if (idx > 0) {
+      const c0 = vals[idx - 1]
+      if (c0.start <= index && index < c0.end) {
+        this.lastIdx = idx - 1
+        return c0
       }
     }
 
     // Still inside the cached leaf?
-    if (len > 0) {
-      if (index >= leaf.keys[0] && index < vals[len - 1].end) {
-        const pos = searchLeaf(leaf.keys, len, index)
-        this.lastIdx = pos
-        return vals[pos]
-      }
-      // Immediate next leaf (forward leaf-boundary crossing)
-      const nextLeaf = leaf.next
-      if (nextLeaf !== null && index >= nextLeaf.keys[0] && index < nextLeaf.vals[nextLeaf.vals.length - 1].end) {
-        const pos = index < nextLeaf.vals[0].end ? 0 : searchLeaf(nextLeaf.keys, nextLeaf.keys.length, index)
-        this.lastLeaf = nextLeaf
-        this.lastIdx = pos
-        return nextLeaf.vals[pos]
-      }
-      // Immediate previous leaf (reverse leaf-boundary crossing)
-      const prevLeaf = leaf.prev
-      if (prevLeaf !== null && index >= prevLeaf.keys[0] && index < prevLeaf.vals[prevLeaf.vals.length - 1].end) {
-        const last = prevLeaf.keys.length - 1
-        const pos = index >= prevLeaf.keys[last] ? last : searchLeaf(prevLeaf.keys, prevLeaf.keys.length, index)
-        this.lastLeaf = prevLeaf
-        this.lastIdx = pos
-        return prevLeaf.vals[pos]
-      }
+    if (index >= leaf.keys[0] && index < vals[len - 1].end) {
+      const pos = searchLeaf(leaf.keys, len, index)
+      this.lastIdx = pos
+      return vals[pos]
+    }
+    // Immediate next leaf (forward leaf-boundary crossing)
+    const nextLeaf = leaf.next
+    if (nextLeaf !== null && index >= nextLeaf.keys[0] && index < nextLeaf.vals[nextLeaf.vals.length - 1].end) {
+      const pos = index < nextLeaf.vals[0].end ? 0 : searchLeaf(nextLeaf.keys, nextLeaf.keys.length, index)
+      this.lastLeaf = nextLeaf
+      this.lastIdx = pos
+      return nextLeaf.vals[pos]
+    }
+    // Immediate previous leaf (reverse leaf-boundary crossing)
+    const prevLeaf = leaf.prev
+    if (prevLeaf !== null && index >= prevLeaf.keys[0] && index < prevLeaf.vals[prevLeaf.vals.length - 1].end) {
+      const last = prevLeaf.keys.length - 1
+      const pos = index >= prevLeaf.keys[last] ? last : searchLeaf(prevLeaf.keys, prevLeaf.keys.length, index)
+      this.lastLeaf = prevLeaf
+      this.lastIdx = pos
+      return prevLeaf.vals[pos]
     }
 
     // General O(log_64 K) B+Tree descent
@@ -209,8 +206,9 @@ export class ChunkIndex {
       return index === 0 ? this.lastLeaf.vals[0] : undefined
     if (index <= 0 || index > this.originalLength)
       return undefined
-    const chunk = this.findContaining(index - 1)
-    return chunk !== undefined && chunk.end === index ? chunk : undefined
+    // 0 <= index - 1 < originalLength, so findContaining always returns a chunk
+    const chunk = this.findContaining(index - 1)!
+    return chunk.end === index ? chunk : undefined
   }
 
   /**
@@ -221,7 +219,7 @@ export class ChunkIndex {
     const vals = leaf.vals
     const len = vals.length
     const idx = this.lastIdx
-    if (idx < len && vals[idx] === chunk && len < MAX_LEAF) {
+    if (vals[idx] === chunk && len < MAX_LEAF) {
       const pos = idx + 1
       if (pos === len) {
         leaf.keys.push(newChunk.start)
@@ -331,52 +329,5 @@ export class ChunkIndex {
     keys.length = HALF_NODE
     node.children.length = HALF_NODE + 1
     return { sep: promote, right }
-  }
-
-  /**
-   * Validates B+Tree structural invariants (for tests / IntegrityCheckingMagicString).
-   * @internal
-   */
-  verify(): void {
-    const leaves: BLeaf[] = []
-    const checkNode = (node: BLeaf | BNode): number => {
-      if (node.isLeaf) {
-        const len = node.keys.length
-        if (len < 1 || len > MAX_LEAF || node.vals.length !== len)
-          throw new Error(`invalid leaf len ${len}`)
-        for (let i = 0; i < len; i++) {
-          if (node.keys[i] !== node.vals[i].start)
-            throw new Error(`leaf key mismatch at ${i}: ${node.keys[i]} !== ${node.vals[i].start}`)
-          if (i > 0 && node.keys[i] <= node.keys[i - 1])
-            throw new Error(`unsorted leaf keys at ${i}`)
-        }
-        leaves.push(node)
-        return node.keys[0]
-      }
-      const len = node.keys.length
-      if (len < 1 || len > MAX_NODE || node.children.length !== len + 1)
-        throw new Error(`invalid node len ${len}`)
-      const firstMin = checkNode(node.children[0])
-      for (let i = 0; i < len; i++) {
-        const childMin = checkNode(node.children[i + 1])
-        if (childMin < node.keys[i])
-          throw new Error(`separator invariant violated at ${i}: ${childMin} < ${node.keys[i]}`)
-      }
-      return firstMin
-    }
-
-    checkNode(this.root)
-
-    let total = 0
-    for (let i = 0; i < leaves.length; i++) {
-      const leaf = leaves[i]
-      if (leaf.prev !== (i > 0 ? leaves[i - 1] : null))
-        throw new Error(`broken leaf prev link at ${i}`)
-      if (leaf.next !== (i + 1 < leaves.length ? leaves[i + 1] : null))
-        throw new Error(`broken leaf next link at ${i}`)
-      total += leaf.keys.length
-    }
-    if (total !== this.size)
-      throw new Error(`size mismatch: counted ${total}, expected ${this.size}`)
   }
 }

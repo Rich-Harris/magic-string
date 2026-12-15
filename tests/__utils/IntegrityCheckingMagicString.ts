@@ -1,6 +1,7 @@
 import type { Chunk } from '../../src/Chunk.ts'
 import { assert } from 'vitest'
 import { MagicString } from '../../src/index.ts'
+import { verifyChunkIndex } from './verifyChunkIndex.ts'
 
 export class IntegrityCheckingMagicString extends MagicString {
   checkIntegrity() {
@@ -21,7 +22,7 @@ export class IntegrityCheckingMagicString extends MagicString {
     assert.strictEqual(prevChunk, this.lastChunk)
     assert.strictEqual(this.lastChunk.next, null)
     assert.strictEqual(this.chunkIndex.size, numNodes)
-    this.chunkIndex.verify()
+    verifyChunkIndex(this.chunkIndex)
   }
 }
 
