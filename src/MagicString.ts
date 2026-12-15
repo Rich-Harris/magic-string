@@ -630,10 +630,13 @@ export class MagicString {
       return indented
     }
 
-    this.intro = indentPiece(this.intro)
+    // `this[STATE]` cached once so the per-line loop avoids getter calls
+    const state = this[STATE]
+    const original = state.original
+    state.intro = indentPiece(state.intro)
 
     let charIndex = 0
-    let chunk: Chunk | null = this.firstChunk
+    let chunk: Chunk | null = state.ensureChunks()
 
     // only called from the loop below, while `chunk` is non-null
     const indentAt = (index: number) => {
@@ -674,7 +677,7 @@ export class MagicString {
 
         while (charIndex < end) {
           if (!isExcluded.has(charIndex)) {
-            const char = this.original.charCodeAt(charIndex)
+            const char = original.charCodeAt(charIndex)
 
             if (char === NEWLINE_CHAR) {
               shouldIndentNextCharacter = true
@@ -692,7 +695,7 @@ export class MagicString {
 
         while (charIndex < end) {
           if (!shouldIndentNextCharacter) {
-            const nextLine = this.original.indexOf(n, charIndex)
+            const nextLine = original.indexOf(n, charIndex)
             if (nextLine === -1 || nextLine >= end)
               break
 
@@ -701,7 +704,7 @@ export class MagicString {
             continue
           }
 
-          const char = this.original.charCodeAt(charIndex)
+          const char = original.charCodeAt(charIndex)
 
           if (char === NEWLINE_CHAR || char === CR_CHAR) {
             charIndex += 1
@@ -721,7 +724,7 @@ export class MagicString {
       chunk = chunk.next
     }
 
-    this.outro = indentPiece(this.outro)
+    state.outro = indentPiece(state.outro)
 
     return this
   }
@@ -1260,7 +1263,7 @@ export class MagicString {
 
     if (chunk && chunk.edited && chunk.start !== start) {
       // after `move()`, an end that comes first still yields `''` rather than throwing
-      if (this.hasMovedChunks && end <= this.original.length) {
+      if (state.hasMovedChunks && end <= state.original.length) {
         while (chunk) {
           if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0))
             break
@@ -1313,7 +1316,7 @@ export class MagicString {
     }
 
     // running off the output without reaching an `end` that some chunk holds means it came first
-    if (!chunk && this.hasMovedChunks && end <= this.original.length)
+    if (!chunk && state.hasMovedChunks && end <= state.original.length)
       return ''
 
     return result
