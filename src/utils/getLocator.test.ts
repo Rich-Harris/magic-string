@@ -33,4 +33,11 @@ describe('getLocator', () => {
     assert.deepEqual(locate(7), { line: 3, column: 0 })
     assert.deepEqual(locate(9), { line: 4, column: 0 })
   })
+
+  it('computes identical offsets for LF-only and empty strings', () => {
+    assert.deepEqual(getLineOffsets(''), [0])
+    assert.deepEqual(getLineOffsets('\n\n'), [0, 1, 2])
+    assert.deepEqual(getLineOffsets('a\nb\n'), [0, 2, 4])
+    assert.deepEqual(getLineOffsets('a\r\nb\r\n'), [0, 3, 6])
+  })
 })

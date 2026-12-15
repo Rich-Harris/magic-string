@@ -11,35 +11,68 @@ const intToChar = /* #__PURE__ */ (() => {
   return chars
 })()
 
+// Single-byte VLQ lookup for deltas in [-15, 15], which cover the vast majority
+// of column/line/source deltas in real source maps
+const SMALL_VLQ_MIN = -15
+const SMALL_VLQ_MAX = 15
+const smallVlq = /* #__PURE__ */ (() => {
+  const table = new Uint8Array(SMALL_VLQ_MAX - SMALL_VLQ_MIN + 1)
+  for (let d = SMALL_VLQ_MIN; d <= SMALL_VLQ_MAX; d++) {
+    const num = d < 0 ? (-d << 1) | 1 : d << 1
+    table[d - SMALL_VLQ_MIN] = intToChar[num]
+  }
+  return table
+})()
+
 const COMMA = 44
 const SEMICOLON = 59
+const CHAR_A = 65
 const BUFFER_SIZE = 16384
 // worst case bytes for one segment: 5 fields x 7 VLQ chars, plus a separator
 const FLUSH_THRESHOLD = BUFFER_SIZE - 36
 
-// shared scratch buffer: an encoder only touches it inside synchronous drain/flush
-// calls and flushes it before drain returns, so no bytes are left in it between
-// calls for another encoder to overwrite (Bundle#generateMap can run one inside an
-// includeContent callback while its own mappings are still being encoded)
-const scratch = /* #__PURE__ */ new Uint8Array(BUFFER_SIZE)
+// Pre-filled ",CAAC" run buffer for `hires: true` unedited character runs, where
+// every adjacent character on a line has constant VLQ delta (+1, 0, 0, +1)
+const CAAC_RUN_MAX = 1638
+const caacRun = /* #__PURE__ */ (() => {
+  const buf = new Uint8Array(CAAC_RUN_MAX * 5)
+  for (let i = 0; i < buf.length; i += 5) {
+    buf[i] = COMMA
+    buf[i + 1] = 67 // C (+1)
+    buf[i + 2] = CHAR_A // A (0)
+    buf[i + 3] = CHAR_A // A (0)
+    buf[i + 4] = 67 // C (+1)
+  }
+  return buf
+})()
 
-function writeVlq(pos: number, num: number): number {
+// Reusable byte buffer pool (single slot): the common non-reentrant case
+// allocates nothing, while a nested encoder (e.g. inside Bundle includeContent)
+// gets its own buffer so encoders never overwrite each other's pending bytes
+let freeBuffer: Uint8Array | null = /* #__PURE__ */ new Uint8Array(BUFFER_SIZE)
+
+function writeVlq(buf: Uint8Array, pos: number, num: number): number {
+  if (num >= SMALL_VLQ_MIN && num <= SMALL_VLQ_MAX) {
+    buf[pos] = smallVlq[num - SMALL_VLQ_MIN]
+    return pos + 1
+  }
   num = num < 0 ? (-num << 1) | 1 : num << 1
   do {
     let clamped = num & 0b011111
     num >>>= 5
     if (num > 0)
       clamped |= 0b100000
-    scratch[pos++] = intToChar[clamped]
+    buf[pos++] = intToChar[clamped]
   } while (num > 0)
   return pos
 }
 
 const decoder = /* #__PURE__ */ new TextDecoder()
 
-// Buffers completed lines of segments and VLQ-encodes them in batches, so producing
-// an encoded map never holds more than ~SEGMENTS_PER_FLUSH decoded segments
+// Streams VLQ-encoded segments directly into a byte buffer (or drains buffered
+// segment arrays), so producing an encoded map never retains decoded segment arrays
 export class MappingsEncoder {
+  declare private buf: Uint8Array
   declare private out: string
   declare private pos: number
   declare private lines: FullSegment[][]
@@ -52,6 +85,13 @@ export class MappingsEncoder {
   declare private prevNameIndex: number
 
   constructor() {
+    if (freeBuffer !== null) {
+      this.buf = freeBuffer
+      freeBuffer = null
+    }
+    else {
+      this.buf = new Uint8Array(BUFFER_SIZE)
+    }
     this.out = ''
     this.pos = 0
     this.lines = []
@@ -62,6 +102,80 @@ export class MappingsEncoder {
     this.prevSourceLine = 0
     this.prevSourceColumn = 0
     this.prevNameIndex = 0
+  }
+
+  writeSegment(
+    genColumn: number,
+    sourceIndex: number,
+    sourceLine: number,
+    sourceColumn: number,
+    nameIndex: number,
+  ): void {
+    let pos = this.pos
+    if (pos > FLUSH_THRESHOLD) {
+      this.flush()
+      pos = 0
+    }
+    const buf = this.buf
+    if (this.needsComma)
+      buf[pos++] = COMMA
+    this.needsComma = true
+    pos = writeVlq(buf, pos, genColumn - this.prevGenColumn)
+    this.prevGenColumn = genColumn
+    if (sourceIndex === this.prevSourceIndex) {
+      buf[pos++] = CHAR_A
+    }
+    else {
+      pos = writeVlq(buf, pos, sourceIndex - this.prevSourceIndex)
+      this.prevSourceIndex = sourceIndex
+    }
+    if (sourceLine === this.prevSourceLine) {
+      buf[pos++] = CHAR_A
+    }
+    else {
+      pos = writeVlq(buf, pos, sourceLine - this.prevSourceLine)
+      this.prevSourceLine = sourceLine
+    }
+    pos = writeVlq(buf, pos, sourceColumn - this.prevSourceColumn)
+    this.prevSourceColumn = sourceColumn
+    if (nameIndex >= 0) {
+      pos = writeVlq(buf, pos, nameIndex - this.prevNameIndex)
+      this.prevNameIndex = nameIndex
+    }
+    this.pos = pos
+  }
+
+  /**
+   * Emits `count` consecutive `,CAAC` segments for adjacent characters on the
+   * same line of an unedited chunk in `hires: true` mode.
+   */
+  writeHiresRun(count: number): void {
+    this.prevGenColumn += count
+    this.prevSourceColumn += count
+    const buf = this.buf
+    let remaining = count
+    while (remaining > 0) {
+      const space = Math.trunc((BUFFER_SIZE - this.pos) / 5)
+      if (space === 0) {
+        this.flush()
+        continue
+      }
+      let batch = remaining < space ? remaining : space
+      if (batch > CAAC_RUN_MAX)
+        batch = CAAC_RUN_MAX
+      const bytes = batch * 5
+      buf.set(caacRun.subarray(0, bytes), this.pos)
+      this.pos += bytes
+      remaining -= batch
+    }
+  }
+
+  writeEndLine(): void {
+    if (this.pos > FLUSH_THRESHOLD)
+      this.flush()
+    this.buf[this.pos++] = SEMICOLON
+    this.needsComma = false
+    this.prevGenColumn = 0
   }
 
   endLine(segments: FullSegment[]): void {
@@ -76,9 +190,12 @@ export class MappingsEncoder {
     this.drain(segments)
   }
 
-  finish(segments: FullSegment[]): string {
-    this.drain(segments)
+  finish(segments?: FullSegment[]): string {
+    if (this.lines.length > 0 || (segments !== undefined && segments.length > 0))
+      this.drain(segments ?? null)
     this.flush()
+    if (freeBuffer === null)
+      freeBuffer = this.buf
     return this.out
   }
 
@@ -92,33 +209,18 @@ export class MappingsEncoder {
         break
 
       for (let i = 0; i < line.length; i++) {
-        if (this.pos > FLUSH_THRESHOLD)
-          this.flush()
         const segment = line[i]
-        if (this.needsComma)
-          scratch[this.pos++] = COMMA
-        this.needsComma = true
-        this.pos = writeVlq(this.pos, segment[0] - this.prevGenColumn)
-        this.prevGenColumn = segment[0]
-        this.pos = writeVlq(this.pos, segment[1] - this.prevSourceIndex)
-        this.prevSourceIndex = segment[1]
-        this.pos = writeVlq(this.pos, segment[2] - this.prevSourceLine)
-        this.prevSourceLine = segment[2]
-        this.pos = writeVlq(this.pos, segment[3] - this.prevSourceColumn)
-        this.prevSourceColumn = segment[3]
-        if (segment.length === 5) {
-          this.pos = writeVlq(this.pos, segment[4] - this.prevNameIndex)
-          this.prevNameIndex = segment[4]
-        }
+        this.writeSegment(
+          segment[0],
+          segment[1],
+          segment[2],
+          segment[3],
+          segment.length === 5 ? segment[4] : -1,
+        )
       }
 
-      if (l < lineCount) {
-        if (this.pos > FLUSH_THRESHOLD)
-          this.flush()
-        scratch[this.pos++] = SEMICOLON
-        this.needsComma = false
-        this.prevGenColumn = 0
-      }
+      if (l < lineCount)
+        this.writeEndLine()
     }
     lines.length = 0
     this.buffered = 0
@@ -126,7 +228,9 @@ export class MappingsEncoder {
   }
 
   private flush(): void {
-    this.out += decoder.decode(scratch.subarray(0, this.pos))
-    this.pos = 0
+    if (this.pos > 0) {
+      this.out += decoder.decode(this.buf.subarray(0, this.pos))
+      this.pos = 0
+    }
   }
 }

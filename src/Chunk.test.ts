@@ -45,4 +45,30 @@ describe('chunk', () => {
       assert.equal(chunk.outro, 'x')
     })
   })
+
+  describe('standalone chunks (without shared source)', () => {
+    it('supports original, clone, split, reset, and toString', () => {
+      const chunk = new Chunk(0, 4, 'abcd')
+      assert.equal(chunk.original, 'abcd')
+      assert.equal(chunk.toString(), 'abcd')
+
+      const copy = chunk.clone()
+      assert.equal(copy.original, 'abcd')
+      copy.edit('xy')
+      copy.reset()
+      assert.equal(copy.content, 'abcd')
+
+      const right = chunk.split(2)
+      assert.equal(chunk.original, 'ab')
+      assert.equal(chunk.content, 'ab')
+      assert.equal(right.original, 'cd')
+      assert.equal(right.content, 'cd')
+
+      const emptied = new Chunk(0, 4, 'abcd')
+      emptied.edit('')
+      const splitRight = emptied.split(2)
+      assert.equal(emptied.content, '')
+      assert.equal(splitRight.content, '')
+    })
+  })
 })
