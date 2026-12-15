@@ -4,7 +4,7 @@ import type { MagicString } from '../MagicString.ts'
 import type { SourceMapOptions, SourceMapRangeMappings } from '../SourceMap.ts'
 import type { SourceLocation } from './getLocator.ts'
 import type { FullSegment, MappingsEncoder } from './MappingsEncoder.ts'
-import { getLineOffsets, getLocator, LINE_TERMINATOR } from './getLocator.ts'
+import { getLocator, LINE_TERMINATOR } from './getLocator.ts'
 import { SEGMENTS_PER_FLUSH } from './MappingsEncoder.ts'
 
 const LF = 10
@@ -75,7 +75,7 @@ export class Mappings {
    */
   addMagicString(magicString: MagicString, sourceIndex: number, nameIndex: Map<string, number>): void {
     const { original } = magicString
-    const lineOffsets = getLineOffsets(original)
+    const lineOffsets = magicString._getLineOffsets()
     const locate = getLocator(lineOffsets)
 
     if (magicString.intro)
@@ -208,6 +208,7 @@ export class Mappings {
       // added sourcemap locations get a segment, so walk line by line instead of
       // char by char
       const bits = sourcemapLocations.bits
+      const bitsLength = bits.length
       while (i < end) {
         const hasNextLine = loc.line + 1 < lineOffsets.length
         const nextLineStart = hasNextLine ? lineOffsets[loc.line + 1] : end
@@ -219,19 +220,22 @@ export class Mappings {
           : end
         if (newline > i) {
           this.rawSegments.push([this.generatedCodeColumn, sourceIndex, loc.line, loc.column])
-          for (let w = (i + 1) >> 5, last = (newline - 1) >> 5; w <= last; w++) {
-            let word = bits[w]
-            if (!word)
-              continue
-            const base = w << 5
-            while (word) {
-              const lowest = word & -word
-              const index = base + 31 - Math.clz32(lowest)
-              if (index > i && index < newline) {
-                const offset = index - i
-                this.rawSegments.push([this.generatedCodeColumn + offset, sourceIndex, loc.line, loc.column + offset])
+          if (bitsLength > 0) {
+            const last = Math.min((newline - 1) >> 5, bitsLength - 1)
+            for (let w = (i + 1) >> 5; w <= last; w++) {
+              let word = bits[w]
+              if (!word)
+                continue
+              const base = w << 5
+              while (word) {
+                const lowest = word & -word
+                const index = base + 31 - Math.clz32(lowest)
+                if (index > i && index < newline) {
+                  const offset = index - i
+                  this.rawSegments.push([this.generatedCodeColumn + offset, sourceIndex, loc.line, loc.column + offset])
+                }
+                word ^= lowest
               }
-              word ^= lowest
             }
           }
           loc.column += newline - i

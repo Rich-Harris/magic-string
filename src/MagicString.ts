@@ -170,6 +170,8 @@ export class MagicString {
   declare hasMovedChunks: boolean
   /** @internal */
   declare indentExclusionRanges: MagicStringOptions['indentExclusionRanges']
+  /** @internal */
+  declare _lineOffsets: number[] | null
 
   /**
    * Wraps `string` for editing; every index passed to the editing methods refers to this original string.
@@ -194,6 +196,7 @@ export class MagicString {
       ignoreList: { writable: true, value: options.ignoreList },
       offset: { writable: true, value: options.offset || 0 },
       hasMovedChunks: { writable: true, value: false },
+      _lineOffsets: { writable: true, value: null },
     })
   }
 
@@ -321,8 +324,14 @@ export class MagicString {
     cloned.intro = this.intro
     cloned.outro = this.outro
     cloned.hasMovedChunks = this.hasMovedChunks
+    cloned._lineOffsets = this._lineOffsets
 
     return cloned as this
+  }
+
+  /** @internal */
+  _getLineOffsets(): number[] {
+    return (this._lineOffsets ??= getLineOffsets(this.original))
   }
 
   /**
@@ -1186,7 +1195,7 @@ export class MagicString {
   _splitChunk(chunk: Chunk, index: number): true {
     if (chunk.edited && chunk.content.length) {
       // zero-length edited chunks are a special case (overlapping replacements)
-      const loc = getLocator(getLineOffsets(this.original))(index)
+      const loc = getLocator(this._getLineOffsets())(index)
       throw new MagicStringError(
         `cannot split a chunk that has already been edited (${loc.line}:${loc.column} – "${chunk.original}")`,
       )
