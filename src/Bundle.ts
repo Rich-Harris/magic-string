@@ -204,7 +204,7 @@ export class Bundle {
 
       let sourceFirst: Chunk | null = null
       let previous: Chunk | null = null
-      let originalChunk: Chunk | null = magicString.firstChunk
+      let originalChunk: Chunk | null = magicString._ensureChunks()
       while (originalChunk) {
         const chunk = originalChunk.clone(combinedOriginal)
         chunk.start += offset
@@ -237,7 +237,7 @@ export class Bundle {
       }
       last = sourceLast
 
-      const locations = magicString._getSourcemapLocations()
+      const locations = magicString.sourcemapLocations
       if (locations !== null) {
         locations.forEach((index) => {
           // a location past this source's end would land in the next source's range
@@ -245,9 +245,10 @@ export class Bundle {
             combined.addSourcemapLocation(index + offset)
         })
       }
-      const names = magicString._getStoredNames()
+      const names = magicString.storedNames
       if (names !== null && names.size > 0) {
-        names.forEach(name => combined.storedNames.add(name))
+        const combinedNames = (combined.storedNames ??= new Set())
+        names.forEach(name => combinedNames.add(name))
       }
       if (magicString.hasMovedChunks)
         hasMovedChunks = true
@@ -317,7 +318,7 @@ export class Bundle {
     let ignoreList: Set<number> | undefined
     let storedNames: Set<string> | null = null
     for (let i = 0; i < this.sources.length; i++) {
-      const sourceNames = this.sources[i].content._getStoredNames()
+      const sourceNames = this.sources[i].content.storedNames
       if (sourceNames !== null && sourceNames.size > 0) {
         storedNames ??= new Set()
         sourceNames.forEach(name => storedNames!.add(name))

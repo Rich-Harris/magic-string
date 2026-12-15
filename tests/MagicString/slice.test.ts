@@ -41,6 +41,7 @@ describe('magicString', () => {
         s.appendLeft(-offset, 'left').appendRight(-offset, 'right')
         assert.equal(s.slice(-offset, 1 - offset), 'rightleft')
         assert.equal(s.slice(-offset), '')
+        assert.equal(s.slice(1 - offset, 2 - offset), '')
       }
     })
 

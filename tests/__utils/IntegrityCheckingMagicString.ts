@@ -5,12 +5,18 @@ import { verifyChunkIndex } from './verifyChunkIndex.ts'
 
 export class IntegrityCheckingMagicString extends MagicString {
   checkIntegrity() {
+    if (this.firstChunk === null) {
+      assert.strictEqual(this.lastChunk, null)
+      assert.strictEqual(this.chunkIndex, null)
+      return
+    }
+    const chunkIndex = this.chunkIndex!
     let prevChunk: Chunk | null = null
     let chunk: Chunk | null = this.firstChunk
     let numNodes = 0
     while (chunk) {
-      assert.strictEqual(this.chunkIndex.getByStart(chunk.start), chunk)
-      assert.strictEqual(this.chunkIndex.getByEnd(chunk.end), chunk)
+      assert.strictEqual(chunkIndex.getByStart(chunk.start), chunk)
+      assert.strictEqual(chunkIndex.getByEnd(chunk.end), chunk)
       assert.strictEqual(chunk.previous, prevChunk)
       if (prevChunk) {
         assert.strictEqual(prevChunk.next, chunk)
@@ -20,9 +26,9 @@ export class IntegrityCheckingMagicString extends MagicString {
       numNodes++
     }
     assert.strictEqual(prevChunk, this.lastChunk)
-    assert.strictEqual(this.lastChunk.next, null)
-    assert.strictEqual(this.chunkIndex.size, numNodes)
-    verifyChunkIndex(this.chunkIndex)
+    assert.strictEqual(this.lastChunk!.next, null)
+    assert.strictEqual(chunkIndex.size, numNodes)
+    verifyChunkIndex(chunkIndex)
   }
 }
 

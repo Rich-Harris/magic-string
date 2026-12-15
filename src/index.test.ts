@@ -10,13 +10,6 @@ describe('module exports', () => {
     assert.equal(Object.hasOwn(magicStringModule, 'module.exports'), false)
   })
 
-  it('keeps MagicString internal state non-enumerable', () => {
-    const magicString = new MagicString('abc')
-
-    assert.deepEqual(Object.keys(magicString), [])
-    assert.equal(JSON.stringify(magicString), '{}')
-  })
-
   it('does not add uninitialized runtime fields', () => {
     const bundle = new magicStringModule.Bundle()
     const sourceMap = new magicStringModule.SourceMap({

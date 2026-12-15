@@ -128,7 +128,7 @@ export class Mappings {
     if (magicString.intro)
       this.advance(magicString.intro)
 
-    for (let chunk: Chunk | null = magicString.firstChunk; chunk; chunk = chunk.next) {
+    for (let chunk: Chunk | null = magicString._ensureChunks(); chunk; chunk = chunk.next) {
       if (chunk.intro.length)
         this.advance(chunk.intro)
 
@@ -140,7 +140,7 @@ export class Mappings {
         this.addEdit(sourceIndex, chunk.content, locateInto(lineOffsets, chunk.start, loc), name ?? -1)
       }
       else {
-        this.addUneditedChunk(sourceIndex, chunk, original, lineOffsets, locateInto(lineOffsets, chunk.start, loc), magicString._getSourcemapLocations())
+        this.addUneditedChunk(sourceIndex, chunk, original, lineOffsets, locateInto(lineOffsets, chunk.start, loc), magicString.sourcemapLocations)
       }
 
       if (chunk.outro.length)
