@@ -1046,33 +1046,27 @@ export class MagicString {
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
-    let result = ''
+    // when nothing has moved, the end chunk precedes the start chunk exactly when start >= end
+    if (!this.hasMovedChunks && start >= end)
+      return ''
 
-    let chunk: Chunk | null | undefined
-    if (this.hasMovedChunks) {
-      // chunks are no longer in original order, so "the chunk holding `end`
-      // comes before the chunk holding `start`" has to be discovered by walking
-      // the output: that case yields an empty slice
-      chunk = this.firstChunk
-      while (chunk && (chunk.start > start || chunk.end <= start)) {
-        if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0)) {
-          return result
-        }
-        chunk = chunk.next
-      }
-    }
-    else {
-      // in original order the end chunk precedes the start chunk exactly when
-      // start >= end, which is the empty slice
-      if (start >= end)
-        return result
-      chunk = this._chunkAt(start)
-    }
+    let chunk: Chunk | null | undefined = this._chunkAt(start)
 
     if (chunk && chunk.edited && chunk.start !== start) {
+      // after `move()`, an end that comes first still yields `''` rather than throwing
+      if (this.hasMovedChunks && end <= this.original.length) {
+        while (chunk) {
+          if ((chunk.start < end && chunk.end >= end) || (end === 0 && chunk.start === 0))
+            break
+          chunk = chunk.next
+        }
+        if (!chunk)
+          return ''
+      }
       throw new MagicStringError(`cannot use edited character ${start} as slice start anchor`)
     }
 
+    let result = ''
     const startChunk = chunk
     while (chunk) {
       // for end === 0 the slice ends at the very start of the original, so stop
@@ -1105,6 +1099,10 @@ export class MagicString {
 
       chunk = chunk.next
     }
+
+    // running off the output without reaching an `end` that some chunk holds means it came first
+    if (!chunk && this.hasMovedChunks && end <= this.original.length)
+      return ''
 
     return result
   }

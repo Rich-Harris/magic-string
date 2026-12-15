@@ -94,12 +94,22 @@ it('reads', async ({ bench }) => {
     for (let i = 500; i < s.original.length; i += 500) s.appendLeft(i, '')
     return s
   })
+  // once anything has moved, slice() can no longer assume original order
+  const moved = fresh().map((s) => {
+    for (let i = 50; i < s.original.length; i += 50) s.appendLeft(i, '')
+    return s.move(0, 50, s.original.length)
+  })
   const plain = fresh()
   const withEdits = edited()
   await bench.compare(
     bench('slice per node', () => {
       for (const s of split) {
         for (let i = 0; i + 50 <= s.original.length; i += 100) _sink = s.slice(i, i + 50)
+      }
+    }),
+    bench('slice per node, after move', () => {
+      for (const s of moved) {
+        for (let i = 50; i + 50 <= s.original.length; i += 100) _sink = s.slice(i, i + 50)
       }
     }),
     bench('toString', () => {
