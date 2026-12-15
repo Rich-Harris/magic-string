@@ -320,6 +320,17 @@ describe('bundle', () => {
       ])
     })
 
+    it('lists a source index once in x_google_ignoreList when sources share a filename', () => {
+      const b = new Bundle()
+
+      b.addSource({ filename: 'a.js', content: new MagicString('a'), ignoreList: true })
+      b.addSource({ filename: 'b.js', content: new MagicString('b'), ignoreList: true })
+      b.addSource({ filename: 'a.js', content: new MagicString('a'), ignoreList: true })
+
+      assert.deepEqual(b.generateMap().x_google_ignoreList, [0, 1])
+      assert.deepEqual(b.generateDecodedMap().x_google_ignoreList, [0, 1])
+    })
+
     it('numbers hires "experimental-range" mappings across sources sharing a generated line', () => {
       const b = new Bundle({ separator: ' + ' })
 
