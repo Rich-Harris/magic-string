@@ -3,6 +3,7 @@ import { BitSet } from './BitSet.ts'
 import { Chunk } from './Chunk.ts'
 import { MagicStringError } from './MagicStringError.ts'
 import { SourceMap } from './SourceMap.ts'
+import { ChunkIndex } from './utils/ChunkIndex.ts'
 import { getLineOffsets, getLocator } from './utils/getLocator.ts'
 import { getRelativePath } from './utils/getRelativePath.ts'
 import { guessIndent } from './utils/guessIndent.ts'
@@ -162,9 +163,7 @@ class MagicStringState {
   indentExclusionRanges: MagicStringOptions['indentExclusionRanges']
   firstChunk: Chunk | null = null
   lastChunk: Chunk | null = null
-  lastSearchedChunk: Chunk | null = null
-  byStart: Map<number, Chunk> | null = null
-  byEnd: Map<number, Chunk> | null = null
+  chunkIndex: ChunkIndex | null = null
   sourcemapLocations: BitSet | null = null
   storedNames: Set<string> | null = null
   indentStr: string | null | undefined = undefined
@@ -191,12 +190,10 @@ class MagicStringState {
   ensureChunks(): Chunk {
     let first = this.firstChunk
     if (first === null) {
-      first = new Chunk(0, this.original.length, this.original)
+      first = new Chunk(0, this.original.length, '', this.original)
       this.firstChunk = first
       this.lastChunk = first
-      this.lastSearchedChunk = first
-      this.byStart = new Map([[0, first]])
-      this.byEnd = new Map([[this.original.length, first]])
+      this.chunkIndex = new ChunkIndex(first)
     }
     return first
   }
@@ -221,11 +218,7 @@ export class MagicString {
   /** @internal */
   declare lastChunk: Chunk
   /** @internal */
-  declare lastSearchedChunk: Chunk
-  /** @internal */
-  declare byStart: Map<number, Chunk>
-  /** @internal */
-  declare byEnd: Map<number, Chunk>
+  declare chunkIndex: ChunkIndex
   /** @internal */
   declare sourcemapLocations: BitSet
   /** @internal */
@@ -304,35 +297,15 @@ export class MagicString {
         },
         set(this: MagicString, v: Chunk) { this[STATE].lastChunk = v },
       },
-      lastSearchedChunk: {
+      chunkIndex: {
         get(this: MagicString) {
           const state = this[STATE]
           if (!state)
             return undefined
           state.ensureChunks()
-          return state.lastSearchedChunk!
+          return state.chunkIndex!
         },
-        set(this: MagicString, v: Chunk) { this[STATE].lastSearchedChunk = v },
-      },
-      byStart: {
-        get(this: MagicString) {
-          const state = this[STATE]
-          if (!state)
-            return undefined
-          state.ensureChunks()
-          return state.byStart!
-        },
-        set(this: MagicString, v: Map<number, Chunk>) { this[STATE].byStart = v },
-      },
-      byEnd: {
-        get(this: MagicString) {
-          const state = this[STATE]
-          if (!state)
-            return undefined
-          state.ensureChunks()
-          return state.byEnd!
-        },
-        set(this: MagicString, v: Map<number, Chunk>) { this[STATE].byEnd = v },
+        set(this: MagicString, v: ChunkIndex) { this[STATE].chunkIndex = v },
       },
       sourcemapLocations: {
         get(this: MagicString) {
@@ -393,8 +366,9 @@ export class MagicString {
    * See also `s.prependLeft(...)`.
    */
   appendLeft(index: number, content: string): this {
+    const state = this[STATE]
     index = this._resolveIndex(index)
-    if (index < 0 || index > this.original.length) {
+    if (index < 0 || index > state.original.length) {
       throw new MagicStringError(`index ${index} is out of bounds`)
     }
 
@@ -404,13 +378,13 @@ export class MagicString {
 
     this._split(index)
 
-    const chunk = this.byEnd.get(index)
+    const chunk = state.chunkIndex!.getByEnd(index)
 
     if (chunk) {
       chunk.appendLeft(content)
     }
     else {
-      this.intro += content
+      state.intro += content
     }
 
     return this
@@ -422,8 +396,9 @@ export class MagicString {
    * See also `s.prependRight(...)`.
    */
   appendRight(index: number, content: string): this {
+    const state = this[STATE]
     index = this._resolveIndex(index)
-    if (index < 0 || index > this.original.length) {
+    if (index < 0 || index > state.original.length) {
       throw new MagicStringError(`index ${index} is out of bounds`)
     }
 
@@ -433,13 +408,13 @@ export class MagicString {
 
     this._split(index)
 
-    const chunk = this.byStart.get(index)
+    const chunk = state.chunkIndex!.getByStart(index)
 
     if (chunk) {
       chunk.appendRight(content)
     }
     else {
-      this.outro += content
+      state.outro += content
     }
 
     return this
@@ -462,28 +437,20 @@ export class MagicString {
 
     if (state.firstChunk !== null) {
       let originalChunk: Chunk | null = state.firstChunk
-      let clonedChunk = (clonedState.firstChunk = clonedState.lastSearchedChunk = originalChunk.clone())
-      const byStart = (clonedState.byStart = new Map<number, Chunk>())
-      const byEnd = (clonedState.byEnd = new Map<number, Chunk>())
+      const clonedFirst = originalChunk.clone()
+      let clonedChunk = clonedFirst
 
-      while (originalChunk) {
-        byStart.set(clonedChunk.start, clonedChunk)
-        byEnd.set(clonedChunk.end, clonedChunk)
-
-        const nextOriginalChunk: Chunk | null = originalChunk.next
-        const nextClonedChunk = nextOriginalChunk && nextOriginalChunk.clone()
-
-        if (nextClonedChunk) {
-          clonedChunk.next = nextClonedChunk
-          nextClonedChunk.previous = clonedChunk
-
-          clonedChunk = nextClonedChunk
-        }
-
-        originalChunk = nextOriginalChunk
+      while (originalChunk.next) {
+        originalChunk = originalChunk.next
+        const nextClonedChunk = originalChunk.clone()
+        clonedChunk.next = nextClonedChunk
+        nextClonedChunk.previous = clonedChunk
+        clonedChunk = nextClonedChunk
       }
 
+      clonedState.firstChunk = clonedFirst
       clonedState.lastChunk = clonedChunk
+      clonedState.chunkIndex = ChunkIndex.fromChunks(clonedFirst, state.original.length, !state.hasMovedChunks)
     }
 
     if (state.indentExclusionRanges) {
@@ -798,6 +765,7 @@ export class MagicString {
    * mirroring the `appendLeft`/`appendRight` distinction.
    */
   move(start: number, end: number, index: number, affinity: 'left' | 'right' = 'right'): this {
+    const state = this[STATE]
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
     index = this._resolveIndex(index)
@@ -805,7 +773,7 @@ export class MagicString {
     if (start === end)
       return this
 
-    if (start < 0 || end > this.original.length || index < 0 || index > this.original.length) {
+    if (start < 0 || end > state.original.length || index < 0 || index > state.original.length) {
       throw new MagicStringError(`range ${start}–${end} is out of bounds`)
     }
     if (start > end) {
@@ -819,8 +787,9 @@ export class MagicString {
     this._split(end)
     this._split(index)
 
-    const first = this.byStart.get(start)
-    const last = this.byEnd.get(end)
+    const chunkIndex = state.chunkIndex!
+    const first = chunkIndex.getByStart(start)
+    const last = chunkIndex.getByEnd(end)
     if (!first || !last) {
       throw new MagicStringError(`range ${start}–${end} is out of bounds`)
     }
@@ -833,7 +802,7 @@ export class MagicString {
     //
     // Only move() reorders chunks, so this is skipped until one has run, which
     // keeps the common single-move case free of the walk.
-    if (this.hasMovedChunks) {
+    if (state.hasMovedChunks) {
       let cursor: Chunk | null = first
       while (cursor !== last) {
         cursor = cursor.next
@@ -859,11 +828,11 @@ export class MagicString {
     let newLeft: Chunk | null
     let newRight: Chunk | null
     if (affinity === 'left') {
-      newLeft = this.byEnd.get(index) ?? null
+      newLeft = chunkIndex.getByEnd(index) ?? null
       if (!newLeft) {
-        if (first === this.firstChunk)
+        if (first === state.firstChunk)
           return this
-        newRight = this.firstChunk
+        newRight = state.firstChunk
       }
       else {
         if (newLeft.next === first)
@@ -872,11 +841,11 @@ export class MagicString {
       }
     }
     else {
-      newRight = this.byStart.get(index) ?? null
+      newRight = chunkIndex.getByStart(index) ?? null
       if (!newRight) {
-        if (last === this.lastChunk)
+        if (last === state.lastChunk)
           return this
-        newLeft = this.lastChunk
+        newLeft = state.lastChunk
       }
       else {
         if (newRight.previous === last)
@@ -896,21 +865,21 @@ export class MagicString {
       newRight.previous = last
 
     if (!oldLeft)
-      this.firstChunk = oldRight! // the range is not the whole string: `index` would be inside it
+      state.firstChunk = oldRight! // the range is not the whole string: `index` would be inside it
     if (!oldRight) {
-      this.lastChunk = oldLeft! // same reason
-      this.lastChunk.next = null
+      state.lastChunk = oldLeft! // same reason
+      state.lastChunk.next = null
     }
 
     first.previous = newLeft
     last.next = newRight || null
 
     if (!newLeft)
-      this.firstChunk = first
+      state.firstChunk = first
     if (!newRight)
-      this.lastChunk = last
+      state.lastChunk = last
 
-    this.hasMovedChunks = true
+    state.hasMovedChunks = true
 
     return this
   }
@@ -973,6 +942,7 @@ export class MagicString {
 
   /** @internal */
   _update(start: number, end: number, content: string, storeName: boolean, overwrite: boolean): this {
+    const state = this[STATE]
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
@@ -983,7 +953,7 @@ export class MagicString {
     if (start < 0) {
       throw new MagicStringError(`start ${start} is out of bounds`)
     }
-    if (end > this.original.length) {
+    if (end > state.original.length) {
       throw new MagicStringError(`end ${end} is out of bounds`)
     }
     if (start === end) {
@@ -998,13 +968,14 @@ export class MagicString {
     this._split(start)
     this._split(end)
 
-    const first = this.byStart.get(start)! // start < end <= original.length, so _split(start) left a chunk here
+    const chunkIndex = state.chunkIndex!
+    const first = chunkIndex.getByStart(start)! // start < end <= original.length, so _split(start) left a chunk here
 
     // check the whole range before editing it, so a call that throws
     // leaves the string as it was
     for (let chunk = first; chunk.end < end;) {
       const next = chunk.next
-      if (next === null || next !== this.byStart.get(chunk.end)) {
+      if (next === null || next !== chunkIndex.getByStart(chunk.end)) {
         throw new MagicStringError('cannot overwrite across a split point')
       }
       chunk = next
@@ -1021,14 +992,14 @@ export class MagicString {
       // emptied, not removed: `first` holds the replacement for this chunk too
       chunk.replacesUntil = -1
       chunk.replacedFrom = start
-      this._hasRemoved = true
+      state.hasRemoved = true
     }
 
     if (storeName)
-      this.storedNames.add(this.original.slice(start, end))
+      (state.storedNames ??= new Set()).add(state.original.slice(start, end))
 
     if (content === '')
-      this._hasRemoved = true
+      state.hasRemoved = true
 
     first.edit(content, storeName, !overwrite)
     first.replacesUntil = end
@@ -1053,8 +1024,9 @@ export class MagicString {
    * Same as `s.appendLeft(...)`, except that the inserted content will go *before* any previous appends or prepends at index
    */
   prependLeft(index: number, content: string): this {
+    const state = this[STATE]
     index = this._resolveIndex(index)
-    if (index < 0 || index > this.original.length) {
+    if (index < 0 || index > state.original.length) {
       throw new MagicStringError(`index ${index} is out of bounds`)
     }
 
@@ -1064,13 +1036,13 @@ export class MagicString {
 
     this._split(index)
 
-    const chunk = this.byEnd.get(index)
+    const chunk = state.chunkIndex!.getByEnd(index)
 
     if (chunk) {
       chunk.prependLeft(content)
     }
     else {
-      this.intro = content + this.intro
+      state.intro = content + state.intro
     }
 
     return this
@@ -1080,8 +1052,9 @@ export class MagicString {
    * Same as `s.appendRight(...)`, except that the inserted content will go *before* any previous appends or prepends at `index`
    */
   prependRight(index: number, content: string): this {
+    const state = this[STATE]
     index = this._resolveIndex(index)
-    if (index < 0 || index > this.original.length) {
+    if (index < 0 || index > state.original.length) {
       throw new MagicStringError(`index ${index} is out of bounds`)
     }
 
@@ -1091,13 +1064,13 @@ export class MagicString {
 
     this._split(index)
 
-    const chunk = this.byStart.get(index)
+    const chunk = state.chunkIndex!.getByStart(index)
 
     if (chunk) {
       chunk.prependRight(content)
     }
     else {
-      this.outro = content + this.outro
+      state.outro = content + state.outro
     }
 
     return this
@@ -1111,13 +1084,14 @@ export class MagicString {
    * Repeated removals and removals with partially overlapping ranges are allowed.
    */
   remove(start: number, end: number): this {
+    const state = this[STATE]
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
     if (start === end)
       return this
 
-    if (start < 0 || end > this.original.length) {
+    if (start < 0 || end > state.original.length) {
       throw new MagicStringError(`range ${start}–${end} is out of bounds`)
     }
     if (start > end) {
@@ -1127,7 +1101,8 @@ export class MagicString {
     this._split(start)
     this._split(end)
 
-    let chunk = this.byStart.get(start)
+    const chunkIndex = state.chunkIndex!
+    let chunk = chunkIndex.getByStart(start)
 
     while (chunk) {
       // inserts anchored to the edges of the removed range are kept; only
@@ -1139,9 +1114,9 @@ export class MagicString {
       chunk.edit('', false, true)
       chunk.replacesUntil = -1
       chunk.replacedFrom = -1
-      this._hasRemoved = true
+      state.hasRemoved = true
 
-      chunk = end > chunk.end ? this.byStart.get(chunk.end) : undefined
+      chunk = end > chunk.end ? chunkIndex.getByStart(chunk.end) : undefined
     }
 
     return this
@@ -1151,13 +1126,14 @@ export class MagicString {
    * Reset the modified characters from `start` to `end` (of the original string, **not** the generated string).
    */
   reset(start: number, end: number): this {
+    const state = this[STATE]
     start = this._resolveIndex(start)
     end = this._resolveIndex(end)
 
     if (start === end)
       return this
 
-    if (start < 0 || end > this.original.length) {
+    if (start < 0 || end > state.original.length) {
       throw new MagicStringError(`range ${start}–${end} is out of bounds`)
     }
     if (start > end) {
@@ -1167,12 +1143,13 @@ export class MagicString {
     this._split(start)
     this._split(end)
 
-    let chunk = this.byStart.get(start)
+    const chunkIndex = state.chunkIndex!
+    let chunk = chunkIndex.getByStart(start)
 
     while (chunk) {
       chunk.reset()
 
-      chunk = end > chunk.end ? this.byStart.get(chunk.end) : undefined
+      chunk = end > chunk.end ? chunkIndex.getByStart(chunk.end) : undefined
     }
 
     return this
@@ -1194,8 +1171,13 @@ export class MagicString {
       while (chunk) {
         if (chunk.outro.length)
           return chunk.outro[chunk.outro.length - 1]
-        if (chunk.content.length)
-          return chunk.content[chunk.content.length - 1]
+        if (chunk.edited) {
+          if (chunk._content.length)
+            return chunk._content[chunk._content.length - 1]
+        }
+        else if (chunk.end > chunk.start) {
+          return state.original[chunk.end - 1]
+        }
         if (chunk.intro.length)
           return chunk.intro[chunk.intro.length - 1]
         chunk = chunk.previous
@@ -1309,9 +1291,15 @@ export class MagicString {
       }
 
       const sliceStart = startChunk === chunk ? start - chunk.start : 0
-      const sliceEnd = containsEnd ? chunk.content.length + end - chunk.end : chunk.content.length
-
-      result += chunk.content.slice(sliceStart, sliceEnd)
+      if (!chunk.edited && chunk._source !== null) {
+        const sliceEnd = containsEnd ? end : chunk.end
+        result += chunk._source.slice(chunk.start + sliceStart, sliceEnd)
+      }
+      else {
+        const content = chunk.content
+        const sliceEnd = containsEnd ? content.length + end - chunk.end : content.length
+        result += content.slice(sliceStart, sliceEnd)
+      }
 
       if (chunk.outro && (!containsEnd || chunk.end === end)) {
         result += chunk.outro
@@ -1364,52 +1352,30 @@ export class MagicString {
 
   /**
    * The chunk whose original range holds `index` (`chunk.start <= index < chunk.end`),
-   * or `undefined` when `index` is at or past the end. Searches from the last
-   * visited chunk so that scans over nearby indices stay cheap.
+   * or `undefined` when `index` is at or past the end.
    *
    * @internal
    */
   _chunkAt(index: number): Chunk | undefined {
-    let chunk = this.byStart.get(index)
-    if (chunk)
-      return chunk
-    if (index < 0 || index >= this.original.length)
-      return undefined
-    chunk = this.lastSearchedChunk
-    const searchForward = index >= chunk.end
-    while (chunk && !chunk.contains(index))
-      chunk = searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start)
-    if (chunk)
-      this.lastSearchedChunk = chunk
-    return chunk
+    const state = this[STATE]
+    const chunkIndex = state.chunkIndex ?? (state.ensureChunks(), state.chunkIndex!)
+    if (state.original.length === 0)
+      return index === 0 ? state.firstChunk! : undefined
+    return chunkIndex.findContaining(index)
   }
 
   /** @internal */
   _split(index: number): boolean | void {
-    if (this.byStart.get(index) || this.byEnd.get(index))
-      return
-
-    let chunk: Chunk | undefined = this.lastSearchedChunk
-    let previousChunk: Chunk | undefined = chunk
-    const searchForward = index > chunk.end
-
-    while (chunk) {
-      if (chunk.contains(index))
-        return this._splitChunk(chunk, index)
-
-      chunk = searchForward ? this.byStart.get(chunk.end) : this.byEnd.get(chunk.start)
-
-      // Prevent infinite loop (e.g. via empty chunks, where start === end)
-      if (chunk === previousChunk)
-        return
-
-      previousChunk = chunk
-    }
+    const state = this[STATE]
+    const chunkIndex = state.chunkIndex ?? (state.ensureChunks(), state.chunkIndex!)
+    const chunk = chunkIndex.findContaining(index)
+    if (chunk !== undefined && chunk.start < index)
+      return this._splitChunk(chunk, index)
   }
 
   /** @internal */
   _splitChunk(chunk: Chunk, index: number): true {
-    if (chunk.edited && chunk.content.length) {
+    if (chunk.edited && chunk._content.length) {
       // zero-length edited chunks are a special case (overlapping replacements)
       const loc = getLocator(this._getLineOffsets())(index)
       throw new MagicStringError(
@@ -1417,16 +1383,13 @@ export class MagicString {
       )
     }
 
+    const state = this[STATE]
     const newChunk = chunk.split(index)
+    state.chunkIndex!.insertAfterSplit(chunk, newChunk)
 
-    this.byEnd.set(index, chunk)
-    this.byStart.set(index, newChunk)
-    this.byEnd.set(newChunk.end, newChunk)
+    if (chunk === state.lastChunk)
+      state.lastChunk = newChunk
 
-    if (chunk === this.lastChunk)
-      this.lastChunk = newChunk
-
-    this.lastSearchedChunk = chunk
     return true
   }
 
@@ -1492,7 +1455,7 @@ export class MagicString {
     let chunk: Chunk | null = state.firstChunk
     let length = 0
     while (chunk) {
-      length += chunk.intro.length + chunk.content.length + chunk.outro.length
+      length += chunk.intro.length + chunk.contentLength + chunk.outro.length
       chunk = chunk.next
     }
     return length
@@ -1514,13 +1477,15 @@ export class MagicString {
 
   /** @internal */
   trimEndAborted(charType?: string): boolean {
+    const state = this[STATE]
     const rx = new RegExp(`(?:${charType || '\\s'})+$`)
 
-    this.outro = this.outro.replace(rx, '')
-    if (this.outro.length)
+    state.outro = state.outro.replace(rx, '')
+    if (state.outro.length)
       return true
 
-    let chunk: Chunk | null = this.lastChunk
+    state.ensureChunks()
+    let chunk: Chunk | null = state.lastChunk!
 
     do {
       const end = chunk.end
@@ -1529,17 +1494,15 @@ export class MagicString {
       // if chunk was trimmed, we have a new lastChunk
       if (chunk.end !== end) {
         const next = chunk.next! // chunk.trimEnd() just split this chunk, so a successor exists
-        if (this.lastChunk === chunk) {
-          this.lastChunk = next
+        if (state.lastChunk === chunk) {
+          state.lastChunk = next
         }
 
-        this.byEnd.set(chunk.end, chunk)
-        this.byStart.set(next.start, next)
-        this.byEnd.set(next.end, next)
-        this._hasRemoved = true
+        state.chunkIndex!.insertAfterSplit(chunk, next)
+        state.hasRemoved = true
       }
-      else if (chunk.content === '') {
-        this._hasRemoved = true
+      else if (chunk.contentLength === 0) {
+        state.hasRemoved = true
       }
 
       if (aborted)
@@ -1549,8 +1512,8 @@ export class MagicString {
 
     // like Chunk#trimEnd, carry on into the intro once everything after it has
     // been trimmed away, since the intro is then the end of the string
-    this.intro = this.intro.replace(rx, '')
-    return this.intro.length > 0
+    state.intro = state.intro.replace(rx, '')
+    return state.intro.length > 0
   }
 
   /**
@@ -1563,13 +1526,14 @@ export class MagicString {
 
   /** @internal */
   trimStartAborted(charType?: string): boolean {
+    const state = this[STATE]
     const rx = new RegExp(`^(?:${charType || '\\s'})+`)
 
-    this.intro = this.intro.replace(rx, '')
-    if (this.intro.length)
+    state.intro = state.intro.replace(rx, '')
+    if (state.intro.length)
       return true
 
-    let chunk: Chunk | null = this.firstChunk
+    let chunk: Chunk | null = state.ensureChunks()
 
     do {
       const end = chunk.end
@@ -1578,16 +1542,14 @@ export class MagicString {
       if (chunk.end !== end) {
         const next = chunk.next! // chunk.trimStart() just split this chunk, so a successor exists
         // special case...
-        if (chunk === this.lastChunk)
-          this.lastChunk = next
+        if (chunk === state.lastChunk)
+          state.lastChunk = next
 
-        this.byEnd.set(chunk.end, chunk)
-        this.byStart.set(next.start, next)
-        this.byEnd.set(next.end, next)
-        this._hasRemoved = true
+        state.chunkIndex!.insertAfterSplit(chunk, next)
+        state.hasRemoved = true
       }
-      else if (chunk.content === '') {
-        this._hasRemoved = true
+      else if (chunk.contentLength === 0) {
+        state.hasRemoved = true
       }
 
       if (aborted)
@@ -1597,8 +1559,8 @@ export class MagicString {
 
     // like Chunk#trimStart, carry on into the outro once everything before it
     // has been trimmed away, since the outro is then the start of the string
-    this.outro = this.outro.replace(rx, '')
-    return this.outro.length > 0
+    state.outro = state.outro.replace(rx, '')
+    return state.outro.length > 0
   }
 
   /**
@@ -1661,22 +1623,21 @@ export class MagicString {
    * @internal
    */
   _hasRemovedContent(start: number, end: number): boolean {
-    if (!this._hasRemoved)
+    const state = this[STATE]
+    if (!state.hasRemoved)
       return false
-    // Chunks tile `original`, so only those overlapping [start, end) matter: find
-    // the one holding `start`, searching from the last visited chunk as _split
-    // does, and walk forward through byStart. replace/replaceAll call this once
-    // per match, so scanning the whole list from firstChunk made them quadratic.
-    const atBoundary = this.byStart.get(start)
+    const chunkIndex = state.chunkIndex ?? (state.ensureChunks(), state.chunkIndex!)
+    // Chunks tile `original`, so only those overlapping [start, end) matter.
+    const atBoundary = chunkIndex.getByStart(start)
     if (atBoundary && start === end) {
       // An empty range at a chunk boundary overlaps neither chunk, but it lies
       // inside removed content when the characters on both sides are removed,
       // just as it does when no split separates them. An empty original is a
       // single empty chunk on both sides of 0, and nothing in it was removed
-      const previous = this.byEnd.get(start)
-      return !!previous && previous !== atBoundary && previous.content === '' && atBoundary.content === ''
+      const previous = chunkIndex.getByEnd(start)
+      return !!previous && previous !== atBoundary && previous.contentLength === 0 && atBoundary.contentLength === 0
     }
-    let chunk = this._chunkAt(start)
+    let chunk = chunkIndex.findContaining(start)
     while (chunk && chunk.start < end) {
       // A chunk emptied by an overwrite spanning several chunks is not removed:
       // the replacement on the first of them stands for it. So it counts as
@@ -1684,12 +1645,12 @@ export class MagicString {
       // match would add a second replacement) or the first chunk has been
       // edited since and its replacement no longer reaches this far
       if (
-        chunk.content === ''
-        && (chunk.replacedFrom < start || this.byStart.get(chunk.replacedFrom)!.replacesUntil < chunk.end)
+        chunk.contentLength === 0
+        && (chunk.replacedFrom < start || chunkIndex.getByStart(chunk.replacedFrom)!.replacesUntil < chunk.end)
       ) {
         return true
       }
-      chunk = this.byStart.get(chunk.end)
+      chunk = chunkIndex.getByStart(chunk.end)
     }
     return false
   }

@@ -8,8 +8,8 @@ export class IntegrityCheckingMagicString extends MagicString {
     let chunk: Chunk | null = this.firstChunk
     let numNodes = 0
     while (chunk) {
-      assert.strictEqual(this.byStart.get(chunk.start), chunk)
-      assert.strictEqual(this.byEnd.get(chunk.end), chunk)
+      assert.strictEqual(this.chunkIndex.getByStart(chunk.start), chunk)
+      assert.strictEqual(this.chunkIndex.getByEnd(chunk.end), chunk)
       assert.strictEqual(chunk.previous, prevChunk)
       if (prevChunk) {
         assert.strictEqual(prevChunk.next, chunk)
@@ -20,8 +20,8 @@ export class IntegrityCheckingMagicString extends MagicString {
     }
     assert.strictEqual(prevChunk, this.lastChunk)
     assert.strictEqual(this.lastChunk.next, null)
-    assert.strictEqual(this.byStart.size, numNodes)
-    assert.strictEqual(this.byEnd.size, numNodes)
+    assert.strictEqual(this.chunkIndex.size, numNodes)
+    this.chunkIndex.verify()
   }
 }
 

@@ -4,6 +4,7 @@ import type { DecodedSourceMap, SourceMapOptions } from './SourceMap.ts'
 import { MagicString } from './MagicString.ts'
 import { MagicStringError } from './MagicStringError.ts'
 import { SourceMap } from './SourceMap.ts'
+import { ChunkIndex } from './utils/ChunkIndex.ts'
 import { getRelativePath } from './utils/getRelativePath.ts'
 import { isObject } from './utils/isObject.ts'
 import { Mappings } from './utils/Mappings.ts'
@@ -177,14 +178,13 @@ export class Bundle {
    * over; generate the bundle's map before flattening if you need the multi-source mapping.
    */
   toMagicString(): MagicString {
-    const combined = new MagicString(this.sources.map(source => source.content.original).join(''))
+    const combinedOriginal = this.sources.map(source => source.content.original).join('')
+    const combined = new MagicString(combinedOriginal)
 
     let offset = 0
     let pending = this.intro
     let first: Chunk | null = null
     let last: Chunk | null = null
-    const byStart = new Map<number, Chunk>()
-    const byEnd = new Map<number, Chunk>()
     let hasMovedChunks = false
     let hasRemoved = false
 
@@ -206,7 +206,7 @@ export class Bundle {
       let previous: Chunk | null = null
       let originalChunk: Chunk | null = magicString.firstChunk
       while (originalChunk) {
-        const chunk = originalChunk.clone()
+        const chunk = originalChunk.clone(combinedOriginal)
         chunk.start += offset
         chunk.end += offset
         // these record positions in the source's original too
@@ -218,8 +218,6 @@ export class Bundle {
         chunk.next = null
         if (previous)
           previous.next = chunk
-        byStart.set(chunk.start, chunk)
-        byEnd.set(chunk.end, chunk)
         sourceFirst ??= chunk
         previous = chunk
         originalChunk = originalChunk.next
@@ -271,9 +269,7 @@ export class Bundle {
 
     combined.firstChunk = first
     combined.lastChunk = last
-    combined.lastSearchedChunk = first
-    combined.byStart = byStart
-    combined.byEnd = byEnd
+    combined.chunkIndex = ChunkIndex.fromChunks(first, combinedOriginal.length, !hasMovedChunks)
     combined.hasMovedChunks = hasMovedChunks
     combined._hasRemoved = hasRemoved
 
