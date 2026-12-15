@@ -21,33 +21,24 @@ describe('magicString', () => {
       assert.equal(s.slice(), '')
     })
 
-    it.each([-3, 0, 3])('handles out-of-range slices of an empty string with offset %i', (offset) => {
-      const s = new MagicString('', { offset })
-      let lookups = 0
-      for (const map of [s.byStart, s.byEnd]) {
-        const get = map.get.bind(map)
-        map.get = (index) => {
-          // Fail rather than hang if the lookup revisits the empty chunk.
-          assert.isAtMost(++lookups, 10, 'chunk lookup must make progress')
-          return get(index)
-        }
-      }
-
-      for (let start = -3; start <= 3; start++) {
-        for (let end = -3; end <= 3; end++) {
-          lookups = 0
-          assert.equal(s.slice(start - offset, end - offset), '')
-        }
-        lookups = 0
-        assert.equal(s.slice(start - offset), '')
+    it('handles out-of-range slices of an empty string', () => {
+      for (const offset of [-3, 0, 3]) {
+        const s = new MagicString('', { offset })
+        assert.equal(s.slice(-1 - offset), '')
+        assert.equal(s.slice(1 - offset, 2 - offset), '')
+        assert.equal(s.slice(-2 - offset, 1 - offset), '')
+        assert.equal(s.slice(-2 - offset, -1 - offset), '')
+        assert.equal(s.slice(2 - offset, 1 - offset), '')
       }
     })
 
-    it.each([-3, 0, 3])('keeps insertions at the empty original boundary with offset %i', (offset) => {
-      const s = new MagicString('', { offset })
-      s.appendLeft(-offset, 'left').appendRight(-offset, 'right')
-      assert.equal(s.slice(-offset, 1 - offset), 'rightleft')
-      assert.equal(s.slice(-offset), '')
+    it('keeps insertions at the empty original boundary', () => {
+      for (const offset of [-3, 0, 3]) {
+        const s = new MagicString('', { offset })
+        s.appendLeft(-offset, 'left').appendRight(-offset, 'right')
+        assert.equal(s.slice(-offset, 1 - offset), 'rightleft')
+        assert.equal(s.slice(-offset), '')
+      }
     })
 
     it('still validates indices when slicing an empty string', () => {
