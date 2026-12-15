@@ -95,6 +95,34 @@ describe('magicString', () => {
         new MagicString(`a${emoji}b`).replaceAll(/x*/g, '.').toString(),
         `.a.${emoji[0]}.${emoji[1]}.b.`,
       )
+      // lone high surrogate is not paired, so AdvanceStringIndex steps by 1 code unit
+      assert.strictEqual(
+        new MagicString('\uD800a').replaceAll(/x*/gu, '.').toString(),
+        '.\uD800.a.',
+      )
+    })
+
+    it('passes named capture groups to a replacer with multiple groups', () => {
+      const seen: Array<[string, string, string, number, Record<string, string>]> = []
+      const s = new MagicString('ab cd').replaceAll(/(?<a>\w)(?<b>\w)/g, (m, a, b, idx, _str, groups) => {
+        seen.push([m, a, b, idx, groups])
+        return `${b}${a}`
+      })
+      assert.strictEqual(s.toString(), 'ba dc')
+      assert.deepEqual(seen, [
+        ['ab', 'a', 'b', 0, { a: 'a', b: 'b' }],
+        ['cd', 'c', 'd', 3, { a: 'c', b: 'd' }],
+      ])
+    })
+
+    it('falls back to matchAll for global RegExp subclasses overriding Symbol.matchAll', () => {
+      class CustomRegExp extends RegExp {
+        override [Symbol.matchAll](str: string): RegExpStringIterator<RegExpExecArray> {
+          return super[Symbol.matchAll](str)
+        }
+      }
+      const s = new MagicString('a1b2').replaceAll(new CustomRegExp('\\d', 'g'), 'X')
+      assert.strictEqual(s.toString(), 'aXbX')
     })
 
     it('should report the index of every empty-string match to a replacer', () => {

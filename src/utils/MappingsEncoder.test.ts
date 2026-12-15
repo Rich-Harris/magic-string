@@ -134,4 +134,10 @@ describe('mappingsEncoder', () => {
     for (let i = 0; i <= 10; i++) line0.push([i, 0, 0, i])
     assert.equal(outer.finish(), encode([line0, [[0, 0, 1, 0]]]))
   })
+
+  it('drains buffered lines when finish() is called without trailing segments', () => {
+    const encoder = new MappingsEncoder()
+    encoder.endLine([[0, 0, 0, 0]])
+    assert.equal(encoder.finish(), 'AAAA;')
+  })
 })

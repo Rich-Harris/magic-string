@@ -1,4 +1,5 @@
 import { assert, describe, it } from 'vitest'
+import { MagicString as PlainMagicString } from '../../src/index.ts'
 import { IntegrityCheckingMagicString as MagicString } from '../__utils/IntegrityCheckingMagicString.ts'
 
 describe('magicString', () => {
@@ -101,9 +102,31 @@ describe('magicString', () => {
       assert.equal(s.lastChar(), 'z')
     })
 
+    it('should return the last character of an edited chunk', () => {
+      const s = new MagicString('abc')
+      s.overwrite(0, 3, 'xy')
+      assert.equal(s.lastChar(), 'y')
+    })
+
     it('should return an empty string when there is no content at all', () => {
       const s = new MagicString('')
       assert.equal(s.lastChar(), '')
+    })
+  })
+
+  describe('unedited lazy-chunk fast paths', () => {
+    it('reads slice, lastChar, and lastLine without materializing chunks', () => {
+      const s = new PlainMagicString('abcdef')
+      assert.equal(s.slice(1, 4), 'bcd')
+      assert.equal(s.lastChar(), 'f')
+      assert.equal(s.lastLine(), 'abcdef')
+
+      const multi = new PlainMagicString('abc\ndef')
+      assert.equal(multi.lastLine(), 'def')
+
+      const empty = new PlainMagicString('')
+      assert.equal(empty.lastChar(), '')
+      assert.equal(empty.lastLine(), '')
     })
   })
 
