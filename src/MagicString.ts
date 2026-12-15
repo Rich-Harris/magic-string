@@ -3,7 +3,7 @@ import { BitSet } from './BitSet.ts'
 import { Chunk } from './Chunk.ts'
 import { MagicStringError } from './MagicStringError.ts'
 import { SourceMap } from './SourceMap.ts'
-import { getLocator } from './utils/getLocator.ts'
+import { getLineOffsets, getLocator } from './utils/getLocator.ts'
 import { getRelativePath } from './utils/getRelativePath.ts'
 import { guessIndent } from './utils/guessIndent.ts'
 import { isObject } from './utils/isObject.ts'
@@ -133,6 +133,10 @@ function expandReplacement(
 
   return result
 }
+
+// `^` in `INDENT_PATTERN` matches after each of the `LINE_BREAK` characters
+const INDENT_PATTERN = /^[^\r\n]/gm
+const LINE_BREAK = /[\n\r\u2028\u2029]/
 
 export class MagicString {
   declare public readonly original: string
@@ -411,8 +415,6 @@ export class MagicString {
    */
   indent(indentStr?: string, options?: IndentOptions): this
   indent(indentStr?: string | IndentOptions, options?: IndentOptions): this {
-    const pattern = /^[^\r\n]/gm
-
     if (isObject(indentStr)) {
       options = indentStr
       indentStr = undefined
@@ -452,7 +454,15 @@ export class MagicString {
       if (str === '')
         return str
 
-      const indented = str.replace(pattern, (match: string, offset: number) =>
+      // without a line break only the first character can start a line, so
+      // skip the regexp replace and its callback for the common single-line piece
+      if (!LINE_BREAK.test(str)) {
+        const indented = shouldIndentNextCharacter ? resolvedIndentStr + str : str
+        shouldIndentNextCharacter = false
+        return indented
+      }
+
+      const indented = str.replace(INDENT_PATTERN, (match: string, offset: number) =>
         offset > 0 || shouldIndentNextCharacter ? `${resolvedIndentStr}${match}` : match)
 
       shouldIndentNextCharacter = str[str.length - 1] === '\n'
@@ -791,9 +801,6 @@ export class MagicString {
     const storeName = optionObject.storeName || false
     const overwrite = optionObject.overwrite || false
 
-    if (storeName)
-      this.storedNames.add(this.original.slice(start, end))
-
     const first = this.byStart.get(start)! // start < end <= original.length, so _split(start) left a chunk here
 
     // check the whole range before editing it, so a call that throws
@@ -806,7 +813,10 @@ export class MagicString {
       chunk = next
     }
 
-    for (let chunk = first.next; chunk !== null && chunk.start < end; chunk = chunk.next) {
+    // walk the range itself, as the check above does: once `first` has been
+    // moved, the chunk after it in the output can be one from before `start`
+    for (let chunk = first; chunk.end < end;) {
+      chunk = chunk.next! // the check above found a successor for every chunk in the range
       // `first` takes the replacement and the rest of the range is emptied.
       // Unless overwriting, inserts on these chunks are kept as they are on
       // `first`, so the result does not depend on where the range was split
@@ -815,6 +825,9 @@ export class MagicString {
       chunk.replacesUntil = -1
       chunk.replacedFrom = start
     }
+
+    if (storeName)
+      this.storedNames.add(this.original.slice(start, end))
 
     first.edit(content, storeName, !overwrite)
     first.replacesUntil = end
@@ -1173,7 +1186,7 @@ export class MagicString {
   _splitChunk(chunk: Chunk, index: number): true {
     if (chunk.edited && chunk.content.length) {
       // zero-length edited chunks are a special case (overlapping replacements)
-      const loc = getLocator(this.original)(index)
+      const loc = getLocator(getLineOffsets(this.original))(index)
       throw new MagicStringError(
         `cannot split a chunk that has already been edited (${loc.line}:${loc.column} – "${chunk.original}")`,
       )
@@ -1405,9 +1418,10 @@ export class MagicString {
     if (atBoundary && start === end) {
       // An empty range at a chunk boundary overlaps neither chunk, but it lies
       // inside removed content when the characters on both sides are removed,
-      // just as it does when no split separates them
+      // just as it does when no split separates them. An empty original is a
+      // single empty chunk on both sides of 0, and nothing in it was removed
       const previous = this.byEnd.get(start)
-      return !!previous && previous.content === '' && atBoundary.content === ''
+      return !!previous && previous !== atBoundary && previous.content === '' && atBoundary.content === ''
     }
     let chunk = this._chunkAt(start)
     while (chunk && chunk.start < end) {
