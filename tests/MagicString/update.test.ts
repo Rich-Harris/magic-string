@@ -239,6 +239,8 @@ describe('magicString', () => {
       assert.equal(new MagicString('abc').move(1, 2, 0).update(1, 2, 'P').toString(), 'Pac')
       assert.equal(new MagicString('abc').move(2, 3, 0).update(2, 3, 'P').toString(), 'Pab')
       assert.equal(new MagicString('abcd').move(2, 4, 0).update(2, 4, 'P').toString(), 'Pab')
+      assert.equal(new MagicString('abcd').appendLeft(3, '!').move(2, 4, 0).update(2, 4, 'P').toString(), 'P!ab')
+      assert.equal(new MagicString('abcd').appendLeft(3, '!').move(2, 4, 0).overwrite(2, 4, 'P').toString(), 'Pab')
       assert.equal(new MagicString('ab').move(1, 2, 0).replace('b', 'P').toString(), 'Pa')
     })
 
