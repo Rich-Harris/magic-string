@@ -502,9 +502,14 @@ export class MagicString {
     // Indents every line break inside `str`, plus the very first character when
     // `str` starts a line in the generated output. Any match after offset 0
     // necessarily follows a line break inside `str`, so it always gets indented.
-    const indentPiece = (str: string) => {
+    const indentPiece = (str: string, excluded = false) => {
       if (str === '')
         return str
+
+      if (excluded) {
+        shouldIndentNextCharacter = str.endsWith(n)
+        return str
+      }
 
       // without a line break only the first character can start a line, so
       // skip the regexp replace and its callback for the common single-line piece
@@ -554,29 +559,26 @@ export class MagicString {
 
       // content added with `appendRight`/`prependRight` is emitted before the
       // chunk itself, so it has to be indented before the chunk is walked
-      if (!isExcluded || !isExcluded.has(chunk.start))
-        chunk.intro = indentPiece(chunk.intro)
+      const excludesStart = isExcluded?.has(chunk.start)
+      chunk.intro = indentPiece(chunk.intro, excludesStart)
 
       if (chunk.edited) {
-        if (!isExcluded || !isExcluded.has(chunk.start)) {
-          chunk.content = indentPiece(chunk.content)
-        }
-        else if (chunk.content) {
-          // excluded content is left as is, but still decides whether what follows starts a line
-          shouldIndentNextCharacter = chunk.content[chunk.content.length - 1] === '\n'
-        }
+        chunk.content = indentPiece(chunk.content, excludesStart)
       }
       else if (isExcluded) {
         charIndex = chunk.start
 
         while (charIndex < end) {
-          if (!isExcluded.has(charIndex)) {
-            const char = original.charCodeAt(charIndex)
+          const char = original.charCodeAt(charIndex)
 
-            if (char === NEWLINE_CHAR) {
-              shouldIndentNextCharacter = true
+          if (char === NEWLINE_CHAR) {
+            shouldIndentNextCharacter = true
+          }
+          else if (char !== CR_CHAR && shouldIndentNextCharacter) {
+            if (isExcluded.has(charIndex)) {
+              shouldIndentNextCharacter = false
             }
-            else if (char !== CR_CHAR && shouldIndentNextCharacter) {
+            else {
               indentAt(charIndex)
             }
           }
@@ -611,8 +613,7 @@ export class MagicString {
       }
 
       // ...and content added with `appendLeft`/`prependLeft` is emitted after it
-      if (!isExcluded || !isExcluded.has(chunk.end - 1))
-        chunk.outro = indentPiece(chunk.outro)
+      chunk.outro = indentPiece(chunk.outro, isExcluded?.has(chunk.end - 1))
 
       charIndex = chunk.end
       chunk = chunk.next
