@@ -186,7 +186,7 @@ export class MagicString {
   /** @internal */
   declare _lineOffsets: number[] | null
   /** @internal */
-  declare _hasRemoved: boolean
+  declare _hasEdited: boolean
 
   /**
    * Wraps `string` for editing; every index passed to the editing methods refers to this original string.
@@ -203,7 +203,7 @@ export class MagicString {
     this.indentStr = undefined
     this.hasMovedChunks = false
     this._lineOffsets = null
-    this._hasRemoved = false
+    this._hasEdited = false
     if (options) {
       this.filename = options.filename
       this.indentExclusionRanges = options.indentExclusionRanges
@@ -353,7 +353,7 @@ export class MagicString {
     cloned.outro = this.outro
     cloned.hasMovedChunks = this.hasMovedChunks
     cloned._lineOffsets = this._lineOffsets
-    cloned._hasRemoved = this._hasRemoved
+    cloned._hasEdited = this._hasEdited
 
     return cloned as this
   }
@@ -875,14 +875,14 @@ export class MagicString {
       // emptied, not removed: `first` holds the replacement for this chunk too
       chunk.replacesUntil = -1
       chunk.replacedFrom = start
-      this._hasRemoved = true
     }
 
     if (storeName)
       (this.storedNames ??= new Set()).add(this.original.slice(start, end))
 
-    if (content === '')
-      this._hasRemoved = true
+    // the original text in this range is no longer in the output as-is, so
+    // `replace`/`replaceAll` have to check their matches against it
+    this._hasEdited = true
 
     first.edit(content, storeName, !overwrite)
     first.replacesUntil = end
@@ -994,7 +994,7 @@ export class MagicString {
       chunk.edit('', false, true)
       chunk.replacesUntil = -1
       chunk.replacedFrom = -1
-      this._hasRemoved = true
+      this._hasEdited = true
 
       chunk = end > chunk.end
         ? chunkIndex.getByStart(chunk.end)
@@ -1377,10 +1377,10 @@ export class MagicString {
         }
 
         this.chunkIndex!.insertAfterSplit(chunk, next)
-        this._hasRemoved = true
+        this._hasEdited = true
       }
       else if (chunk.contentLength === 0) {
-        this._hasRemoved = true
+        this._hasEdited = true
       }
 
       if (aborted)
@@ -1423,10 +1423,10 @@ export class MagicString {
           this.lastChunk = next
 
         this.chunkIndex!.insertAfterSplit(chunk, next)
-        this._hasRemoved = true
+        this._hasEdited = true
       }
       else if (chunk.contentLength === 0) {
-        this._hasRemoved = true
+        this._hasEdited = true
       }
 
       if (aborted)
@@ -1492,14 +1492,19 @@ export class MagicString {
 
   /**
    * Whether the original range [start, end) has had any of its characters
-   * removed. `replace`/`replaceAll` search `original`, so a match can land on
-   * text that is no longer in the output - overwriting it would resurrect the
-   * removed characters, so such matches are skipped instead.
+   * removed, or starts or ends inside content that was overwritten.
+   * `replace`/`replaceAll` search `original`, so a match can land on text
+   * that is no longer in the output - overwriting it would resurrect the
+   * removed characters, and a match boundary inside a replacement has no
+   * corresponding position in the output to split at. Such matches are
+   * skipped instead, so later matches that are still present can be replaced.
+   * A match that covers a replacement whole, boundaries on chunk edges, is
+   * not skipped: overwriting it replaces the replacement.
    *
    * @internal
    */
-  _hasRemovedContent(start: number, end: number): boolean {
-    if (!this._hasRemoved)
+  _hasEditedContent(start: number, end: number): boolean {
+    if (!this._hasEdited)
       return false
     const chunkIndex = this.chunkIndex!
     // Chunks tile `original`, so only those overlapping [start, end) matter.
@@ -1514,6 +1519,17 @@ export class MagicString {
     }
     let chunk = chunkIndex.findContaining(start)
     while (chunk && chunk.start < end) {
+      // A match boundary strictly inside a chunk with replacement content
+      // cannot be split there, which is where overwriting the match would
+      // have to split. An emptied chunk can be split, so it falls through to
+      // the removed check below
+      if (
+        chunk.edited
+        && chunk.contentLength !== 0
+        && (start > chunk.start || end < chunk.end)
+      ) {
+        return true
+      }
       // A chunk emptied by an overwrite spanning several chunks is not removed:
       // the replacement on the first of them stands for it. So it counts as
       // present, unless the match leaves that first chunk out (overwriting the
@@ -1577,7 +1593,7 @@ export class MagicString {
         return false
 
       const matched = match[0]
-      if (this._hasRemoved && this._hasRemovedContent(match.index, match.index + matched.length))
+      if (this._hasEdited && this._hasEditedContent(match.index, match.index + matched.length))
         return false
 
       const nextReplacement = getReplacement(match, match.index, original)
@@ -1648,7 +1664,7 @@ export class MagicString {
     // still present in the output is the one replaced
     let index = original.indexOf(string)
     while (index !== -1) {
-      if (this._hasRemovedContent(index, index + string.length)) {
+      if (this._hasEditedContent(index, index + string.length)) {
         index = original.indexOf(string, index + string.length)
         continue
       }
@@ -1699,7 +1715,7 @@ export class MagicString {
       for (let index = 0; index <= original.length; index += 1) {
         // an empty match inside removed content is not in the output, so skip it
         // and leave the replacer uncalled, as the regexp path does
-        if (this._hasRemovedContent(index, index))
+        if (this._hasEditedContent(index, index))
           continue
 
         const _replacement
@@ -1718,7 +1734,7 @@ export class MagicString {
       index !== -1;
       index = original.indexOf(string, index + stringLength)
     ) {
-      if (this._hasRemovedContent(index, index + stringLength))
+      if (this._hasEditedContent(index, index + stringLength))
         continue
 
       const previous = original.slice(index, index + stringLength)

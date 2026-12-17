@@ -185,6 +185,22 @@ describe('magicString', () => {
       assert.strictEqual(new MagicString('000').remove(0, 1).replaceAll(/0/g, '1').toString(), '11')
     })
 
+    it('skips matches inside overwritten content', () => {
+      // the first `b` was overwritten, so only the second is replaced, and
+      // the replacer is not called for the skipped match
+      const indexes: number[] = []
+      const s = new MagicString('abcabc').overwrite(0, 3, 'xyz')
+      const result = s.replaceAll('b', (_match, index) => {
+        indexes.push(index)
+        return 'Q'
+      })
+      assert.strictEqual(result.toString(), 'xyzaQc')
+      assert.deepEqual(indexes, [4])
+
+      const t = new MagicString('abcabc').overwrite(3, 6, 'xyz')
+      assert.strictEqual(t.replaceAll(/b/g, 'Q').toString(), 'aQcxyz')
+    })
+
     it('skips empty matches inside removed content', () => {
       const removed = () => new MagicString('abcd').remove(1, 3)
       const indexes: number[] = []
