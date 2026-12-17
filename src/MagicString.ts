@@ -40,6 +40,8 @@ export type ReplacementFunction = (substring: string, ...args: any[]) => string
 const n = '\n'
 const NEWLINE_CHAR = '\n'.charCodeAt(0)
 const CR_CHAR = '\r'.charCodeAt(0)
+const LS_CHAR = '\u2028'.charCodeAt(0)
+const PS_CHAR = '\u2029'.charCodeAt(0)
 const EMPTY_NAME_INDEX = new Map<string, number>()
 
 const warned = {
@@ -507,7 +509,7 @@ export class MagicString {
         return str
 
       if (excluded) {
-        shouldIndentNextCharacter = str.endsWith(n)
+        shouldIndentNextCharacter = LINE_BREAK.test(str[str.length - 1])
         return str
       }
 
@@ -526,12 +528,21 @@ export class MagicString {
           ? `${resolvedIndentStr}${match}`
           : match)
 
-      shouldIndentNextCharacter = str[str.length - 1] === '\n'
+      shouldIndentNextCharacter = LINE_BREAK.test(str[str.length - 1])
 
       return indented
     }
 
     const original = this.original
+    // Edited pieces go through `INDENT_PATTERN`, whose `^` matches after every
+    // ECMAScript line terminator. Unedited chunks are walked by hand below, so
+    // they need the same terminators: a lone `\r`, `\u2028` or `\u2029` starts
+    // a line there too, not only `\n` (which also covers CRLF). The regexp is
+    // only needed when such a terminator is present, keeping the common
+    // LF/CRLF walk on `indexOf`.
+    const terminatorRx = /[\u2028\u2029]|\r(?!\n)/.test(original)
+      ? /[\n\r\u2028\u2029]/g
+      : null
     this.intro = indentPiece(this.intro)
 
     let charIndex = 0
@@ -570,7 +581,15 @@ export class MagicString {
 
         while (charIndex < end) {
           if (!shouldIndentNextCharacter) {
-            const nextLine = original.indexOf(n, charIndex)
+            let nextLine: number
+            if (terminatorRx) {
+              terminatorRx.lastIndex = charIndex
+              const match = terminatorRx.exec(original)
+              nextLine = match ? match.index : -1
+            }
+            else {
+              nextLine = original.indexOf(n, charIndex)
+            }
             if (nextLine === -1 || nextLine >= end)
               break
 
@@ -581,7 +600,12 @@ export class MagicString {
 
           const char = original.charCodeAt(charIndex)
 
-          if (char === NEWLINE_CHAR || char === CR_CHAR) {
+          if (
+            char === NEWLINE_CHAR
+            || char === CR_CHAR
+            || char === LS_CHAR
+            || char === PS_CHAR
+          ) {
             charIndex += 1
             continue
           }
