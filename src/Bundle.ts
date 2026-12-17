@@ -192,7 +192,7 @@ export class Bundle {
     let first: Chunk | null = null
     let last: Chunk | null = null
     let hasMovedChunks = false
-    let hasRemoved = false
+    let hasEdited = false
 
     for (const [i, source] of this.sources.entries()) {
       const magicString = source.content
@@ -260,8 +260,8 @@ export class Bundle {
       }
       if (magicString.hasMovedChunks)
         hasMovedChunks = true
-      if (magicString._hasRemoved)
-        hasRemoved = true
+      if (magicString._hasEdited)
+        hasEdited = true
 
       offset += magicString.original.length
     }
@@ -280,7 +280,7 @@ export class Bundle {
     combined.lastChunk = last
     combined.chunkIndex = ChunkIndex.fromChunks(first, combinedOriginal.length, !hasMovedChunks)
     combined.hasMovedChunks = hasMovedChunks
-    combined._hasRemoved = hasRemoved
+    combined._hasEdited = hasEdited
 
     return combined
   }

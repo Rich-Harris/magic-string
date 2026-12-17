@@ -402,6 +402,34 @@ describe('magicString', () => {
       assert.strictEqual(create().update(1, 3, '').replace('abc', 'P').toString(), 'Q')
     })
 
+    it('skips a match inside overwritten content and replaces a later one', () => {
+      // the first `b` was overwritten with `xyz`, so it is no longer in the
+      // output; the second one is still there
+      const s = new MagicString('abcabc').overwrite(0, 3, 'xyz')
+      assert.strictEqual(s.replace('b', 'Q').toString(), 'xyzaQc')
+
+      const t = new MagicString('abcabc').overwrite(0, 3, 'xyz')
+      assert.strictEqual(t.replace(/b/, 'Q').toString(), 'xyzaQc')
+    })
+
+    it('skips a match that starts or ends inside overwritten content', () => {
+      const ends = new MagicString('abcdabcd').overwrite(2, 4, 'XY')
+      assert.strictEqual(ends.replace('bc', 'Q').toString(), 'abXYaQd')
+
+      const starts = new MagicString('abcdabcd').overwrite(0, 2, 'XY')
+      assert.strictEqual(starts.replace('bc', 'Q').toString(), 'XYcdaQd')
+    })
+
+    it('skips an empty match inside overwritten content', () => {
+      const s = new MagicString('abc').overwrite(0, 3, 'xyz')
+      assert.strictEqual(s.replace(/(?=b)/, 'Q').toString(), 'xyz')
+    })
+
+    it('still replaces a match covering a replacement whole', () => {
+      const s = new MagicString('abc').overwrite(0, 3, 'xyz')
+      assert.strictEqual(s.replace('abc', 'Q').toString(), 'Q')
+    })
+
     it('skips an empty match between two removed ranges', () => {
       // the lookahead matches at 2, which is removed whether [1, 3) went in one
       // call or two
