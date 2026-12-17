@@ -78,6 +78,58 @@ describe('magicString', () => {
       assert.equal(s.toString(), '>>  abc\n>>  def\nghi\njkl')
     })
 
+    it('indents the line following a newline in excluded source', () => {
+      const source = 'const text = `first\n`;\nreturn text;'
+      const s = new MagicString(source)
+      const literalStart = source.indexOf('`')
+      const returnStart = source.indexOf('return')
+
+      s.indent('  ', {
+        exclude: [literalStart, returnStart],
+      })
+
+      assert.equal(s.toString(), '  const text = `first\n`;\n  return text;')
+    })
+
+    it('keeps an excluded line prefix with the rest of its line', () => {
+      const prefix = '// KEEP: '
+      const s = new MagicString(`${prefix}comment\nreturn result;`)
+
+      s.indent('  ', {
+        exclude: [0, prefix.length],
+      })
+
+      assert.equal(s.toString(), '// KEEP: comment\n  return result;')
+    })
+
+    it('indents the line following an excluded inserted newline', () => {
+      const s = new MagicString('firstsecond')
+      s.appendLeft(5, '\n')
+
+      s.indent('  ', {
+        exclude: [1, 5],
+      })
+
+      assert.equal(s.toString(), '  first\n  second')
+    })
+
+    it('keeps line-start state across excluded chunk intros and outros', () => {
+      const withIntro = new MagicString('abc\ndef')
+      withIntro.appendRight(4, '>>')
+      withIntro.remove(4, 5)
+      withIntro.indent('  ', {
+        exclude: [4, 5],
+      })
+      assert.equal(withIntro.toString(), '  abc\n>>ef')
+
+      const withOutro = new MagicString('a\nb')
+      withOutro.appendLeft(2, '>>')
+      withOutro.indent('  ', {
+        exclude: [1, 2],
+      })
+      assert.equal(withOutro.toString(), '  a\n>>b')
+    })
+
     it('should accept an options object as the only argument', () => {
       const s = new MagicString('abc\ndef\nghi\njkl')
 
