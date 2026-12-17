@@ -113,6 +113,23 @@ describe('magicString', () => {
       assert.equal(s.toString(), '  first\n  second')
     })
 
+    it('keeps line-start state across excluded chunk intros and outros', () => {
+      const withIntro = new MagicString('abc\ndef')
+      withIntro.appendRight(4, '>>')
+      withIntro.remove(4, 5)
+      withIntro.indent('  ', {
+        exclude: [4, 5],
+      })
+      assert.equal(withIntro.toString(), '  abc\n>>ef')
+
+      const withOutro = new MagicString('a\nb')
+      withOutro.appendLeft(2, '>>')
+      withOutro.indent('  ', {
+        exclude: [1, 2],
+      })
+      assert.equal(withOutro.toString(), '  a\n>>b')
+    })
+
     it('should accept an options object as the only argument', () => {
       const s = new MagicString('abc\ndef\nghi\njkl')
 

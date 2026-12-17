@@ -565,27 +565,6 @@ export class MagicString {
       if (chunk.edited) {
         chunk.content = indentPiece(chunk.content, excludesStart)
       }
-      else if (isExcluded) {
-        charIndex = chunk.start
-
-        while (charIndex < end) {
-          const char = original.charCodeAt(charIndex)
-
-          if (char === NEWLINE_CHAR) {
-            shouldIndentNextCharacter = true
-          }
-          else if (char !== CR_CHAR && shouldIndentNextCharacter) {
-            if (isExcluded.has(charIndex)) {
-              shouldIndentNextCharacter = false
-            }
-            else {
-              indentAt(charIndex)
-            }
-          }
-
-          charIndex += 1
-        }
-      }
       else {
         charIndex = chunk.start
 
@@ -607,7 +586,13 @@ export class MagicString {
             continue
           }
 
-          indentAt(charIndex)
+          if (isExcluded?.has(charIndex)) {
+            shouldIndentNextCharacter = false
+          }
+          else {
+            indentAt(charIndex)
+          }
+
           charIndex += 1
         }
       }
