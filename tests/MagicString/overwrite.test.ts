@@ -179,7 +179,7 @@ describe('magicString', () => {
       assert.equal(s.toString(), 'abh')
     })
 
-    // https://github.com/Rich-Harris/magic-string/issues/139
+    // https://github.com/made-in-common/magic-string/issues/139
     // Re-editing a range whose chunk was already overwritten (the protobufjs
     // export-reassignment pattern that broke rollup) must surface a located
     // error rather than silently corrupting the chunk's content.

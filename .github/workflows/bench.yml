@@ -2,7 +2,7 @@ name: Benchmark
 
 on:
   pull_request:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}

@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/npm/v/magic-string.svg"
        alt="npm version">
 </a>
-<a href="https://github.com/Rich-Harris/magic-string/blob/master/LICENSE">
+<a href="https://github.com/made-in-common/magic-string/blob/main/LICENSE">
   <img src="https://img.shields.io/npm/l/magic-string.svg"
        alt="license">
 </a>

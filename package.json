@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rich-Harris/magic-string.git"
+    "url": "git+https://github.com/made-in-common/magic-string.git"
   },
   "keywords": [
     "string",

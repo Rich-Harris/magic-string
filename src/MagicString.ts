@@ -783,7 +783,7 @@ export class MagicString {
     if (options === true) {
       if (!warned.storeName) {
         console.warn(
-          'The final argument to magicString.overwrite(...) should be an options object. See https://github.com/rich-harris/magic-string',
+          'The final argument to magicString.overwrite(...) should be an options object. See https://github.com/made-in-common/magic-string',
         )
         warned.storeName = true
       }
@@ -811,7 +811,7 @@ export class MagicString {
     if (options === true) {
       if (!warned.storeName) {
         console.warn(
-          'The final argument to magicString.overwrite(...) should be an options object. See https://github.com/rich-harris/magic-string',
+          'The final argument to magicString.overwrite(...) should be an options object. See https://github.com/made-in-common/magic-string',
         )
         warned.storeName = true
       }

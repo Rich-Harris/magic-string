@@ -358,7 +358,7 @@ describe('magicString', () => {
     })
 
     it('does not resurrect removed content when the match sits on it', () => {
-      // https://github.com/Rich-Harris/magic-string/issues/223
+      // https://github.com/made-in-common/magic-string/issues/223
       assert.strictEqual(new MagicString('00').remove(0, 1).replace('0', '1').toString(), '1')
       assert.strictEqual(new MagicString('00').remove(0, 1).replace(/0/, '1').toString(), '1')
     })
