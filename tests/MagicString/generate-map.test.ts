@@ -133,6 +133,17 @@ describe('magicString', () => {
       assert.equal(loc.column, 10)
     })
 
+    it('should throw for a non-integer sourcemap location', () => {
+      const s = new MagicString('abc')
+
+      assert.throws(() => s.addSourcemapLocation(1.5), /index must be an integer, got 1\.5/)
+      assert.throws(() => s.addSourcemapLocation(Number.NaN), /index must be an integer, got NaN/)
+      assert.throws(
+        () => s.addSourcemapLocation(Number.POSITIVE_INFINITY),
+        /index must be an integer, got Infinity/,
+      )
+    })
+
     it('should correctly map inserted content', () => {
       const s = new MagicString('function Foo () {}')
 

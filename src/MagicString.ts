@@ -234,6 +234,12 @@ export class MagicString {
    * Adds the specified character index (with respect to the original string) to sourcemap mappings, if `hires` is false.
    */
   addSourcemapLocation(char: number): void {
+    // locations outside the original string are ignored when mappings are
+    // generated, but a non-integer has no meaning at all: the BitSet would
+    // silently truncate it, and `NaN`/`Infinity` would land on index 0
+    if (!Number.isInteger(char)) {
+      throw new MagicStringError(`index must be an integer, got ${char}`)
+    }
     (this.sourcemapLocations ??= new BitSet()).add(char)
   }
 
