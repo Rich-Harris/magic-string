@@ -138,6 +138,22 @@ describe('bundle', () => {
       assert.equal(b.toString(), '  a\r\n\r\n  b\n  x')
     })
 
+    it('indents a source after an intro, separator or source ending in a carriage return', () => {
+      const intro = new Bundle({ intro: 'a\r' })
+      intro.addSource(new MagicString('x'))
+      assert.equal(intro.indent('  ').toString(), '  a\r  x')
+
+      const separator = new Bundle({ separator: '\r' })
+      separator.addSource(new MagicString('x'))
+      separator.addSource(new MagicString('y'))
+      assert.equal(separator.indent('  ').toString(), '  x\r  y')
+
+      const source = new Bundle({ separator: '' })
+      source.addSource(new MagicString('x\r'))
+      source.addSource(new MagicString('y'))
+      assert.equal(source.indent('  ').toString(), '  x\r  y')
+    })
+
     it('indents the source after an empty one', () => {
       const first = new Bundle({ separator: '' })
       first.addSource(new MagicString(''))

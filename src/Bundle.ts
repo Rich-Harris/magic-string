@@ -428,14 +428,15 @@ export class Bundle {
     if (indentStr === '')
       return this // noop
 
-    let trailingNewline = !this.intro || this.intro.slice(-1) === '\n'
+    // every ECMAScript line terminator ends a line, not only `\n`
+    let trailingNewline = !this.intro || /[\n\r\u2028\u2029]$/.test(this.intro)
 
     this.sources.forEach((source, i) => {
       // `trailingNewline` tracks whether the output so far ends a line. A
-      // separator is output too: one ending in a newline starts a line, and one
-      // with other visible text continues it
+      // separator is output too: one ending in a line terminator starts a
+      // line, and one with other visible text continues it
       if (i > 0) {
-        if (/\n$/.test(source.separator))
+        if (/[\n\r\u2028\u2029]$/.test(source.separator))
           trailingNewline = true
         else if (/\S/.test(source.separator))
           trailingNewline = false
@@ -449,7 +450,7 @@ export class Bundle {
       // an empty source leaves the output as it was
       const lastChar = source.content.lastChar()
       if (lastChar !== '')
-        trailingNewline = lastChar === '\n'
+        trailingNewline = /[\n\r\u2028\u2029]/.test(lastChar)
     })
 
     if (this.intro) {

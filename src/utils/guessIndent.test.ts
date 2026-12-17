@@ -31,4 +31,9 @@ describe('guessIndent', () => {
     assert.equal(guessIndent('\tfoo\n'), '\t')
     assert.equal(guessIndent('    foo\r\n  bar\r\n'), '  ')
   })
+
+  it('counts line starts after a lone carriage return or line separator', () => {
+    assert.equal(guessIndent('foo\r  bar\r    baz'), '  ')
+    assert.equal(guessIndent('foo\u2028\tbar\u2029\tbaz'), '\t')
+  })
 })
