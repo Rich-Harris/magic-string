@@ -1,3 +1,9 @@
+## [1.5.1](https://github.com/made-in-common/magic-string/compare/v1.5.0...v1.5.1) (2026-12-17)
+
+### Bug Fixes
+
+* keep line starts when indenting around exclusions ([#409](https://github.com/made-in-common/magic-string/issues/409)) ([838c2dd](https://github.com/made-in-common/magic-string/commit/838c2dd82586aa4f5a66fcf53c7a9cc29e698195))
+
 # [1.5.0](https://github.com/Rich-Harris/magic-string/compare/v1.4.5...v1.5.0) (2026-12-15)
 
 ### Bug Fixes
